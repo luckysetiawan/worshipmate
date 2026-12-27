@@ -1,0 +1,15 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Optional Node.js tools and browser tests
+node_modules/
+*.log
+playwright-report/
+test-results/
+
+# Local configuration
+.env
+.env.*
+!.env.example

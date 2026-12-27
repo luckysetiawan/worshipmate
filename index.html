@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="only light">
+  <meta name="theme-color" content="#F3F8F5">
+  <meta name="description" content="Find the chords for your song key, read worship cues and learn guitar shapes with WorshipMate.">
+  <title>WorshipMate · Lucky Setiawan</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/shared.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script defer src="js/shared.js"></script>
+  <script defer src="js/music.js"></script>
+  <script defer src="js/guitar.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/practice.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <defs>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .75-1.5 1.1-1.5 2.5M12 17h.01"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.7q0-2 1.8-1l12 7.3q1.6 1 0 2l-12 7.3q-1.8 1-1.8-1Z" stroke="none" fill="currentColor"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="m11 4-6 5H2v6h3l6 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+      <symbol id="i-practice" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M4 11V9a3 3 0 0 1 3-3h12M8 22l-4-4 4-4m12-1v2a3 3 0 0 1-3 3H5"/></symbol>
+      <symbol id="i-return" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 6 6v3"/></symbol>
+      <symbol id="i-coda" viewBox="0 0 24 24"><path d="M12 1v22M1 12h22"/><circle cx="12" cy="12" r="7.7"/></symbol>
+      <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12C10 9.5 8.7 7 6 7a5 5 0 0 0 0 10c5 0 7-10 12-10a5 5 0 1 1 0 10c-2.7 0-4-2.5-6-5Z"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h1"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></symbol>
+    </defs>
+  </svg>
+
+  <main>
+    <header class="app-header shared-container">
+      <h1>WorshipMate</h1>
+      <a class="byline" href="https://luckysetiawan.github.io/" aria-label="by Lucky Setiawan, back to portfolio">by Lucky Setiawan <span aria-hidden="true">↗</span></a>
+      <div class="header-actions">
+        <button type="button" id="help" aria-label="Help" title="Help" aria-haspopup="dialog" aria-controls="help-dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span>
+        </button>
+        <button type="reset" form="tool" aria-label="Reset" title="Reset">
+          <svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span>Reset</span>
+        </button>
+        <button type="button" id="practice" class="primary" aria-haspopup="dialog" aria-controls="practice-dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-practice"/></svg>Practice
+        </button>
+      </div>
+    </header>
+
+    <form id="tool" class="workspace shared-container" autocomplete="off">
+      <section class="controls editor" aria-labelledby="key-title">
+        <h2 id="key-title">Song key</h2>
+        <label class="compact-key">
+          <span class="sr-only">Song key</span>
+          <select id="compact-key"></select>
+          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+        </label>
+        <fieldset id="keys">
+          <legend class="sr-only">Home note</legend>
+          <span class="key-lens glass" aria-hidden="true"></span>
+        </fieldset>
+        <fieldset class="choices">
+          <legend class="sr-only">Mode</legend>
+          <label><input type="radio" name="mode" value="major" checked><span>Major</span></label>
+          <label><input type="radio" name="mode" value="minor"><span>Minor</span></label>
+        </fieldset>
+      </section>
+
+      <section class="overview" aria-labelledby="family-title">
+        <div class="heading">
+          <h2 id="family-title" aria-live="polite"></h2>
+          <div class="family-tools">
+            <button type="button" id="show-shapes" aria-label="Guitar shapes" aria-pressed="true" aria-controls="family">
+              <span class="switch" aria-hidden="true"></span><span><span class="detail">Guitar </span>shapes</span>
+            </button>
+            <button type="button" id="play-all" title="Play all chords"></button>
+          </div>
+        </div>
+        <div id="family" role="group" aria-label="Chord family"></div>
+      </section>
+
+      <section class="comparison" aria-labelledby="cue-title">
+        <div class="cue-head">
+          <h2 id="cue-title">Worship cues</h2>
+          <span>Numbers</span><span>Chords</span>
+        </div>
+        <div id="cues"></div>
+        <div id="variation" hidden>
+          <p id="variation-text"></p>
+          <button type="button" class="link" id="try-dominant"></button>
+        </div>
+      </section>
+    </form>
+    <noscript><p class="shared-container">Enable JavaScript to explore chords.</p></noscript>
+  </main>
+
+  <dialog id="shape-dialog" aria-labelledby="chord-name" closedby="any">
+    <form method="dialog">
+      <header>
+        <h2 id="chord-name"></h2>
+        <button class="close" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <p id="shape-position"></p>
+      <div id="diagram"></div>
+      <p id="fingering"></p>
+      <p class="legend"><b>x</b> Skip string <b>○</b> Open string</p>
+      <p class="legend"><b>1</b> Index <b>2</b> Middle <b>3</b> Ring <b>4</b> Pinky</p>
+      <p id="barre"></p>
+      <div class="practice-actions">
+        <button type="button" id="hear" class="pill"></button>
+        <button type="button" id="add-chord" class="primary" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add to practice
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog" aria-labelledby="help-title" closedby="any">
+    <form method="dialog">
+      <header>
+        <h2 id="help-title">Using WorshipMate</h2>
+        <button class="close" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <p>Choose a key to see the seven chords and all four worship cues. Tap a chord in either section or press <strong>1-7</strong> to see its guitar fingering and hear a strum.</p>
+      <details>
+        <summary>Reading a guitar shape</summary>
+        <p>In standard tuning the strings run from low E on the left to high E on the right. Skip an x and play an open circle without fretting. A number to the left of the grid marks the first fret shown. A thick line across strings means a barre.</p>
+        <p>Turn on Shapes to see all seven diagrams together. Tap any chord for a larger view with finger numbers.</p>
+      </details>
+      <details>
+        <summary>How do the numbers work?</summary>
+        <p>1 is home. Count up the notes of the selected scale to get chords 2 through 7. The letter gives the root, <strong>m</strong> means minor and <strong>dim</strong> means diminished. In C major, chord 7 is Bdim because the notes in the key give you B, D and F.</p>
+        <p>In natural minor, 1 is the minor home chord. The same pitch can have two spellings, such as D♭ and C♯. The spelling follows the scale.</p>
+      </details>
+      <details>
+        <summary>Following a worship cue</summary>
+        <p>Play a row to hear the chord change, or choose + to add it to Practice. Follow the leader and the song chart for the final choice. If a practice section is named Verse or Chorus, its opening chord appears after the lead-in.</p>
+      </details>
+      <details>
+        <summary>Trying a song in minor</summary>
+        <p>Open Practice in the original key. Type chords or numbers separated by spaces. Choose <strong>Try in minor</strong> to keep the home note and rebuild the same numbers in natural minor. Check the melody against the new chords.</p>
+      </details>
+      <details>
+        <summary>Drafts and reset</summary>
+        <p>Each key has its own practice draft in this browser. Reset returns to C major. To clear a draft, open Practice in that key and choose Clear.</p>
+      </details>
+      <button class="got-it">Got it</button>
+    </form>
+  </dialog>
+
+  <dialog id="practice-dialog" aria-labelledby="practice-title" closedby="any">
+    <form method="dialog" id="practice-form" autocomplete="off">
+      <header>
+        <h2 id="practice-title">Practice</h2>
+        <button type="button" id="close-practice" class="close" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <p class="instructions">Enter chords or numbers with spaces between them, or tap a chord to add it.</p>
+      <div id="sections"></div>
+      <div id="palette" aria-label="Append chord" role="group"></div>
+      <div class="toolbar">
+        <button type="button" id="add-section" class="link"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Section</button>
+        <button type="button" id="example" class="link">Use example</button>
+        <button type="button" id="clear" class="link">Clear</button>
+      </div>
+      <div id="compare" hidden>
+        <div class="heading">
+          <h3>Practice arrangement</h3>
+          <label><span class="sr-only">Change practice key</span><select id="target"></select></label>
+        </div>
+        <div id="chart"></div>
+        <p class="caption" id="guide"></p>
+        <div id="replacement" hidden>
+          <label for="replace-chord" id="replace-label"></label>
+          <select id="replace-chord"></select>
+          <button type="button" id="apply" class="link">Apply</button>
+          <button type="button" id="cancel-edit" class="link">Cancel</button>
+        </div>
+        <button type="button" id="restore" class="link" hidden>Reset changes</button>
+      </div>
+      <p id="warning" role="alert" hidden></p>
+      <div class="transport">
+        <div>
+          <label for="tempo">BPM</label>
+          <input type="number" id="tempo" min="40" max="200" value="92" inputmode="numeric">
+          <label for="beats">Beats per chord</label>
+          <select id="beats"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select>
+        </div>
+        <label><input id="loop" type="checkbox">Loop</label>
+      </div>
+      <div class="practice-actions">
+        <button type="button" class="pill" id="original"></button>
+        <button type="button" class="primary" id="convert"></button>
+      </div>
+      <p id="now-playing" class="caption" role="status"></p>
+      <p id="storage-note" class="caption"></p>
+    </form>
+  </dialog>
+  <dialog id="clear-dialog" aria-labelledby="clear-title" closedby="any">
+    <form method="dialog">
+      <h2 id="clear-title">Clear this practice draft?</h2>
+      <p>This removes all sections and edits in this key. Other keys will keep their drafts.</p>
+      <div class="practice-actions">
+        <button class="pill" value="cancel" autofocus>Cancel</button>
+        <button class="primary" value="clear">Clear draft</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="audio-error" role="alert" hidden></div>
+</body>
+</html>
