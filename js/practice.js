@@ -3,6 +3,7 @@ function createPractice() {
   const clearDialog = byId('clear-dialog');
   const drafts = new Map();
   let source, target, draft, edit, active, playing;
+  let groups = [];
   let saved = true;
   const blank = (name = 'Verse') => ({ name, text: '', edits: {} });
   const draftId = scale => 'chord-helper:draft:' + scale.name;
@@ -31,12 +32,6 @@ function createPractice() {
       : 'Storage unavailable. This draft will last until you leave the page.';
   }
 
-  function firstChord(scale, name) {
-    const section = load(scale).sections.find(s => s.name.trim().toLowerCase() === name.toLowerCase());
-    const chord = section && Music.parseLine(section.text, scale)[0];
-    return chord?.invalid ? null : chord;
-  }
-
   function open(scale, chords, sectionName) {
     Player.stop();
     source = scale;
@@ -61,7 +56,7 @@ function createPractice() {
         const field = byId('sections').children[active].querySelector('.chord-input');
         field.value = draft.sections[active].text;
         field.scrollLeft = field.scrollWidth;
-        update();
+        update(active);
       });
       add.append(node('small', null, c.degree), c.symbol);
       return add;
@@ -108,15 +103,17 @@ function createPractice() {
         });
         input.addEventListener('input', () => {
           if (input === field) {
-            const before = Music.parseLine(section.text, source);
             const after = Music.parseLine(field.value, source);
             // Keep edits only for chords that still occupy the same position.
-            before.forEach((chord, n) => {
+            groups[i].forEach(({ chord }, n) => {
               if (after[n]?.symbol !== chord.symbol) delete section.edits[n];
             });
             section.text = field.value;
-          } else section.name = name.value;
-          update();
+            update(i, after);
+          } else {
+            section.name = name.value;
+            update(i);
+          }
         });
       }
       const tools = node('div', 'section-tools');
@@ -152,13 +149,13 @@ function createPractice() {
     [...byId('sections').children].forEach((el, index) => el.classList.toggle('active', index === active));
   }
 
-  function arrangement() {
-    return draft.sections.map(section => Music.parseLine(section.text, source).map((chord, index) => {
+  function arrangeSection(section, chords = Music.parseLine(section.text, source)) {
+    return chords.map((chord, index) => {
       const change = section.edits[index];
       const automatic = target.chords[chord.degree - 1];
       const result = change === 'keep' ? chord : target.chords[change - 1] || automatic;
       return { section, index, chord, result, change };
-    }));
+    });
   }
 
   function editChord(item, control) {
@@ -179,11 +176,18 @@ function createPractice() {
     select.focus();
   }
 
-  function drawChart(groups) {
+  function drawChart(changed) {
     const chart = byId('chart');
-    chart.replaceChildren();
-    groups.forEach((group, i) => {
-      if (!group.length) return;
+    // Keep a slot even for an empty section so indexes stay aligned.
+    if (changed == null) chart.replaceChildren(...groups.map(() => node('div', 'chart-section')));
+    const draw = i => {
+      const group = groups[i];
+      const slot = chart.children[i];
+      if (!group.length) {
+        slot.replaceChildren();
+        return;
+      }
+      const left = slot.querySelector('.chart-row')?.scrollLeft;
       const section = draft.sections[i];
       const name = node('h4', null, section.name.trim() || 'Section ' + (i + 1));
       const row = node('div', 'chart-row');
@@ -202,8 +206,11 @@ function createPractice() {
         pair.append(node('small', null, chord.degree || '-'), node('span', null, chord.symbol), control);
         row.append(pair);
       }
-      chart.append(name, row);
-    });
+      slot.replaceChildren(name, row);
+      if (left) row.scrollLeft = left;
+    };
+    if (changed == null) groups.forEach((_, i) => draw(i));
+    else draw(changed);
   }
 
   function playbackButtons() {
@@ -215,14 +222,25 @@ function createPractice() {
     else convert.textContent = 'Try in ' + target.mode;
   }
 
-  function update() {
+  function update(changed, parsed) {
     Player.stop();
-    target = Music.family(draft.key, source.mode === 'major' ? 'minor' : 'major');
-    const groups = arrangement();
+    if (edit) {
+      byId('chart').querySelector('.editing')?.classList.remove('editing');
+      edit = null;
+    }
+    // Rebuild all groups only for structural changes, a new target or a
+    // fresh comparison. Ordinary edits only parse and draw their section.
+    if (changed == null) {
+      target = Music.family(draft.key, source.mode === 'major' ? 'minor' : 'major');
+      groups = draft.sections.map(section => arrangeSection(section));
+    } else {
+      groups[changed] = arrangeSection(draft.sections[changed], parsed);
+    }
     const items = groups.flat();
     if (!items.length) {
       draft.compare = false;
       draft.key = source.key;
+      target = Music.family(source.key, target.mode);
       byId('target').value = source.key;
     }
     const invalid = items.find(c => c.chord.invalid);
@@ -240,9 +258,9 @@ function createPractice() {
       ? 'Check "' + invalid.chord.symbol + '". Use a chord name or number from 1 to 7.'
       : 'Select Review for each chord outside the basic family before playing the arrangement.';
     if (comparing) {
-      drawChart(groups);
+      drawChart(changed);
       byId('guide').textContent = 'Tap a ' + target.mode + ' arrangement chord to change it. Check how the new chords fit the melody.';
-    }
+    } else byId('chart').replaceChildren();
     playbackButtons();
     save();
   }
@@ -251,7 +269,7 @@ function createPractice() {
     if (playing === control) return Player.stop();
     if (!byId('tempo').reportValidity()) return;
     Player.stop();
-    const items = arrangement().flat();
+    const items = groups.flat();
     const sequence = items.map(item => converted ? item.result : item.chord);
     const pairs = byId('chart').querySelectorAll('.pair');
     const text = byId('now-playing');
@@ -300,9 +318,10 @@ function createPractice() {
     const choice = byId('replace-chord').value;
     if (Number(choice) === edit.chord.degree) delete edit.section.edits[edit.index];
     else edit.section.edits[edit.index] = choice;
-    update();
+    update(draft.sections.indexOf(edit.section));
   };
   byId('cancel-edit').onclick = () => {
+    edit = null;
     byId('replacement').hidden = true;
     byId('chart').querySelector('.editing')?.classList.remove('editing');
   };
@@ -341,5 +360,5 @@ function createPractice() {
   byId('practice-form').onsubmit = event => event.preventDefault();
   byId('close-practice').onclick = () => dialog.close();
   dialog.addEventListener('close', Player.stop);
-  return { open, firstChord };
+  return { open };
 }

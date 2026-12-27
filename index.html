@@ -59,16 +59,24 @@
 
     <form id="tool" class="workspace shared-container" autocomplete="off">
       <section class="controls editor" aria-labelledby="key-title">
-        <h2 id="key-title">Song key</h2>
-        <label class="compact-key">
-          <span class="sr-only">Song key</span>
-          <select id="compact-key"></select>
-          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
-        </label>
-        <fieldset id="keys">
-          <legend class="sr-only">Home note</legend>
-          <span class="key-lens glass" aria-hidden="true"></span>
-        </fieldset>
+        <div class="key-heading">
+          <h2 id="key-title">Song key</h2>
+          <p id="key-tip">Slide or tap</p>
+        </div>
+        <div class="key-picker glass-track">
+          <button class="key-step" type="button" id="previous-key" aria-label="Previous key" title="Previous key">
+            <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+          </button>
+          <div id="keys">
+            <input id="song-key" name="key" type="range" min="0" max="11" step="1" value="0"
+              aria-labelledby="key-title" aria-describedby="key-tip" aria-controls="family cues">
+              <span class="key-lens selection glass" aria-hidden="true"></span>
+            <div class="key-ruler" aria-hidden="true"><div class="key-strip"></div></div>
+          </div>
+          <button class="key-step" type="button" id="next-key" aria-label="Next key" title="Next key">
+            <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+          </button>
+        </div>
         <fieldset class="choices">
           <legend class="sr-only">Mode</legend>
           <label><input type="radio" name="mode" value="major" checked><span>Major</span></label>
@@ -81,7 +89,8 @@
           <h2 id="family-title" aria-live="polite"></h2>
           <div class="family-tools">
             <button type="button" id="show-shapes" aria-label="Guitar shapes" aria-pressed="true" aria-controls="family">
-              <span class="switch" aria-hidden="true"></span><span><span class="detail">Guitar </span>shapes</span>
+              <span class="switch glass-track" aria-hidden="true"><span class="selection glass"></span></span>
+              <span><span class="detail">Guitar </span>shapes</span>
             </button>
             <button type="button" id="play-all" title="Play all chords"></button>
           </div>
@@ -131,7 +140,7 @@
         <h2 id="help-title">Using WorshipMate</h2>
         <button class="close" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </header>
-      <p>Choose a key to see the seven chords and all four worship cues. Tap a chord in either section or press <strong>1-7</strong> to see its guitar fingering and hear a strum.</p>
+      <p>Slide the row of keys to see the chords and worship cues change as you move. Tap a key to jump to it, or use the arrows to move one step. Tap a chord or press <strong>1-7</strong> to see its guitar fingering and hear a strum.</p>
       <details>
         <summary>Reading a guitar shape</summary>
         <p>In standard tuning the strings run from low E on the left to high E on the right. Skip an x and play an open circle without fretting. A number to the left of the grid marks the first fret shown. A thick line across strings means a barre.</p>
@@ -144,7 +153,7 @@
       </details>
       <details>
         <summary>Following a worship cue</summary>
-        <p>Play a row to hear the chord change, or choose + to add it to Practice. Follow the leader and the song chart for the final choice. If a practice section is named Verse or Chorus, its opening chord appears after the lead-in.</p>
+        <p>Repeat chorus and Back to verse both use only chord 5. Play a row to hear it, or choose + to add it to Practice. Follow the leader and the song chart for the next chord.</p>
       </details>
       <details>
         <summary>Trying a song in minor</summary>
@@ -197,12 +206,14 @@
         </div>
         <label><input id="loop" type="checkbox">Loop</label>
       </div>
-      <div class="practice-actions">
-        <button type="button" class="pill" id="original"></button>
-        <button type="button" class="primary" id="convert"></button>
-      </div>
-      <p id="now-playing" class="caption" role="status"></p>
       <p id="storage-note" class="caption"></p>
+      <footer class="practice-dock">
+        <p id="now-playing" role="status"></p>
+        <div class="practice-actions">
+          <button type="button" class="pill" id="original"></button>
+          <button type="button" class="primary" id="convert"></button>
+        </div>
+      </footer>
     </form>
   </dialog>
   <dialog id="clear-dialog" aria-labelledby="clear-title" closedby="any">

@@ -33,92 +33,177 @@ const tool = byId('tool');
 const practice = createPractice();
 let current, displayed, playing = null;
 const cues = [
-  { name: 'Repeat chorus', icon: 'repeat', steps: [5], section: 'Chorus' },
-  { name: 'Back to verse', icon: 'return', steps: [5], section: 'Verse' },
+  { name: 'Repeat chorus', icon: 'repeat', steps: [5] },
+  { name: 'Back to verse', icon: 'return', steps: [5] },
   { name: 'Go to coda', icon: 'coda', steps: [6] },
   { name: 'Open worship', icon: 'infinity', steps: [4, 3, 2, 5] }
 ];
-const keyInputs = Music.roots.major.map((_, index) => {
-  byId('compact-key').add(new Option('', index));
-  const label = node('label');
-  const radio = node('input');
-  radio.type = 'radio';
-  radio.name = 'key';
-  radio.value = index;
-  radio.defaultChecked = index === 0;
-  label.append(radio, node('span'));
-  byId('keys').append(label);
-  return radio;
-});
-// Both key inputs share the same selection across orientation changes.
-byId('compact-key').addEventListener('input', event => {
-  tool.elements.key.value = event.target.value;
-});
 
-// The key strip uses the template's glass motion, with a second row on phones.
-// Preview movement without changing the chords until the pointer is released.
-function enableKeyDrag(track) {
-  const motion = glassMotion(track);
-  let press;
-  function cancel() {
-    if (!press) return;
-    const { id } = press;
-    press = null;
+// The range provides native keyboard and screen reader controls. Its visual
+// ruler wraps every octave, keeping a spare label beyond each visible end.
+function setupKeySlider(track) {
+  const input = track.querySelector('input');
+  const strip = track.querySelector('.key-strip');
+  const glass = glassMotion(track);
+  const count = Music.roots.major.length;
+  const wrap = n => ((n % count) + count) % count;
+  const side = 7;
+  const labels = Array.from({ length: 2 * side + 1 }, (_, i) => {
+    const label = node('span');
+    if (i === side) label.className = 'center-key';
+    label.style.setProperty('--slot', i - side);
+    strip.append(label);
+    return label;
+  });
+  let position, center, names, drag, frame, destination;
+
+  // Move by a fraction of one cell, recycling the labels at each semitone.
+  function paint(value) {
+    position = value;
+    const nearest = Math.round(value);
+    if (center !== nearest) {
+      center = nearest;
+      labels.forEach((label, i) => {
+        label.textContent = names[wrap(nearest + i - side)];
+      });
+    }
+    strip.style.setProperty('--offset', value - nearest);
+  }
+
+  function settle(target) {
+    cancelAnimationFrame(frame);
+    glass.release();
+    destination = target;
+    if (!sliderMotion.matches || position == null || position === target) return paint(target);
+    const start = position;
+    // A tap or arrow step pulls the glass too. A short snap after dragging
+    // just lets the lens return to rest.
+    if (Math.abs(start - target) > .5) {
+      glass.hold();
+      glass.move(start - target);
+    }
+    const duration = 140 + Math.min(140, Math.abs(target - start) * 38);
+    const time = performance.now();
+    function step(now) {
+      const t = Math.min(1, Math.max(0, (now - time) / duration));
+      paint(target + (start - target) * (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(step);
+      else glass.release();
+    }
+    frame = requestAnimationFrame(step);
+  }
+
+  function updateKey(target) {
+    const next = wrap(target);
+    if (input.valueAsNumber === next) return;
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function select(target) {
+    settle(target);
+    updateKey(target);
+    rememberKey();
+  }
+
+  function release() {
+    const { id } = drag;
+    drag = null;
     if (track.hasPointerCapture(id)) track.releasePointerCapture(id);
-    track.classList.remove('dragging');
-    track.style.removeProperty('--drag-column');
-    track.style.removeProperty('--drag-row');
-    motion.release();
+    glass.release();
+  }
+  function cancel() {
+    if (!drag) return;
+    release();
+    settle(destination);
+    updateKey(destination);
   }
 
   track.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || press) return;
-    const first = keyInputs[0].getBoundingClientRect();
-    const rows = keyInputs[6].getBoundingClientRect().top > first.top ? 2 : 1;
-    press = { id: event.pointerId, x: event.clientX, y: event.clientY, first, rows, index: null };
-    motion.hold();
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    event.preventDefault();
+    cancelAnimationFrame(frame);
+    glass.release();
+    const bounds = track.getBoundingClientRect();
+    drag = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, start: position,
+      middle: bounds.left + bounds.width / 2,
+      width: strip.getBoundingClientRect().width, sliding: false
+    };
+    input.focus({ preventScroll: true, focusVisible: false });
+    track.setPointerCapture(event.pointerId);
+    glass.hold();
   });
-  window.addEventListener('pointermove', event => {
-    if (event.pointerId !== press?.id) return;
-    const dx = event.clientX - press.x;
-    if (press.index == null) {
+  track.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    const dx = event.clientX - drag.x;
+    if (!drag.sliding) {
       const threshold = event.pointerType === 'mouse' ? 4 : 8;
-      if (Math.abs(event.clientY - press.y) > Math.max(threshold, Math.abs(dx))) return cancel();
+      if (Math.abs(event.clientY - drag.y) > Math.max(threshold, Math.abs(dx))) return cancel();
       if (Math.abs(dx) < threshold) return;
-      track.setPointerCapture(press.id);
-      track.classList.add('dragging');
+      drag.sliding = true;
     }
-    const { first, rows } = press;
-    const columns = keyInputs.length / rows;
-    const column = Math.min(columns - 1, Math.max(0, (event.clientX - first.left) / first.width - .5));
-    const row = rows === 2 && event.clientY >= first.bottom ? 1 : 0;
-    track.style.setProperty('--drag-column', column);
-    track.style.setProperty('--drag-row', row);
-    motion.move(dx / first.width);
-    press.index = row * columns + Math.round(column);
+    paint(drag.start - dx / drag.width);
+    updateKey(center);
+    glass.move(dx / drag.width);
   });
-  window.addEventListener('pointerup', event => {
-    if (event.pointerId !== press?.id) return;
-    const index = press.index;
-    cancel();
-    if (index == null) return;
-    keyInputs[index].focus({ preventScroll: true, focusVisible: false });
-    keyInputs[index].click();
+  track.addEventListener('pointerup', event => {
+    if (event.pointerId !== drag?.id) return;
+    const distance = drag.sliding ? drag.x - event.clientX : drag.x - drag.middle;
+    const target = Math.round(drag.start + distance / drag.width);
+    release();
+    select(target);
   });
-  track.addEventListener('lostpointercapture', event => {
-    if (event.target === track && event.pointerId === press?.id) cancel();
-  });
-  window.addEventListener('pointercancel', event => { if (event.pointerId === press?.id) cancel(); });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    track.addEventListener(type, event => { if (event.pointerId === drag?.id) cancel(); });
+  }
   window.addEventListener('blur', cancel);
   window.addEventListener('resize', cancel);
   tool.addEventListener('reset', cancel);
+
+  function stepBy(amount) {
+    cancel();
+    select(destination + amount);
+  }
+  byId('previous-key').addEventListener('click', () => stepBy(-1));
+  byId('next-key').addEventListener('click', () => stepBy(1));
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape') return cancel();
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    stepBy(step);
+  });
+
+  function nearestPosition(key) {
+    return position == null ? key : key + count * Math.round((position - key) / count);
+  }
+
+  return mode => {
+    if (names !== Music.roots[mode]) {
+      names = Music.roots[mode];
+      center = null;
+    }
+    const key = input.valueAsNumber;
+    input.setAttribute('aria-valuetext', names[key] + ' ' + mode);
+    // During a drag the pointer owns the ruler. Keep its fractional offset
+    // and the last committed destination until release or cancellation.
+    if (drag?.sliding && key === wrap(center)) return;
+    if (destination == null || key !== wrap(destination)) {
+      if (drag) release();
+      settle(nearestPosition(key));
+    } else if (center == null) paint(position);
+  };
 }
-enableKeyDrag(byId('keys'));
+const syncKeySlider = setupKeySlider(byId('keys'));
 
 const cards = Array.from({ length: 7 }, (_, i) => {
   const card = node('button', 'chord-card');
   card.type = 'button';
   card.setAttribute('aria-haspopup', 'dialog');
+  const surface = node('span', 'glass');
+  surface.setAttribute('aria-hidden', 'true');
+  card.append(surface, node('span', 'number', i + 1), node('strong'));
   card.addEventListener('click', () => showChord(i + 1));
   byId('family').append(card);
   return card;
@@ -145,9 +230,28 @@ function showChord(degree) {
 shapeDialog.addEventListener('close', Player.stop);
 
 const shapeToggle = byId('show-shapes');
+const family = byId('family');
+const diagrams = new Map();
+
+// Each pitch and chord quality has one standard shape. A family never
+// contains the same shape twice, so its SVG can move between cards.
+function renderDiagrams() {
+  if (!current || !family.classList.contains('with-shapes')) return;
+  current.chords.forEach((chord, i) => {
+    const key = chord.midi[0] % 12 + chord.suffix;
+    if (!diagrams.has(key)) diagrams.set(key, Guitar.diagram(chord));
+    const diagram = diagrams.get(key);
+    if (diagram.parentElement === cards[i]) return;
+    cards[i].querySelector('.fretboard')?.remove();
+    cards[i].append(diagram);
+  });
+}
+
 function toggleShapes(show) {
   shapeToggle.setAttribute('aria-pressed', show);
-  byId('family').classList.toggle('with-shapes', show);
+  family.classList.toggle('with-shapes', show);
+  if (show) renderDiagrams();
+  else family.querySelectorAll('.fretboard').forEach(diagram => diagram.remove());
 }
 // Leave more room for the four cues on short screens and small phones.
 const roomy = matchMedia('(min-width: 960px) and (min-height: 685px)');
@@ -162,14 +266,69 @@ function chooseLayout() {
 window.addEventListener('resize', chooseLayout);
 roomy.addEventListener('change', chooseLayout);
 chooseLayout();
-shapeToggle.onclick = () => {
-  const show = shapeToggle.getAttribute('aria-pressed') !== 'true';
+
+function setShapePreference(show) {
   toggleShapes(show);
   if (roomy.matches) {
     showOnDesktop = show;
     try { localStorage.setItem('selah:diagrams', show ? 'show' : 'hide'); } catch {}
   }
-};
+}
+
+// Keep the full label clickable, and let the glass thumb follow a horizontal drag.
+function setupShapeSwitch(button) {
+  const track = button.querySelector('.switch');
+  const glass = glassMotion(track);
+  const checked = () => button.getAttribute('aria-pressed') === 'true';
+  let drag, draggedValue;
+
+  function release() {
+    if (!drag) return;
+    const { id } = drag;
+    drag = null;
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+    track.classList.remove('dragging');
+    track.style.removeProperty('--drag');
+    glass.release();
+  }
+  button.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    draggedValue = null;
+    drag = {
+      id: event.pointerId, x: event.clientX, start: Number(checked()),
+      width: track.querySelector('.selection').offsetWidth
+    };
+    button.setPointerCapture(drag.id);
+    glass.hold();
+  });
+  button.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    const dx = event.clientX - drag.x;
+    if (draggedValue == null && Math.abs(dx) < (event.pointerType === 'mouse' ? 4 : 8)) return;
+    const position = Math.max(0, Math.min(1, drag.start + dx / drag.width));
+    track.classList.add('dragging');
+    track.style.setProperty('--drag', position);
+    glass.move(dx / drag.width);
+    draggedValue = position >= .5;
+  });
+  // Touch browsers may omit click after a swipe. Apply the drag on release
+  // and ignore the extra click that a mouse can send for the same gesture.
+  button.addEventListener('pointerup', event => {
+    if (event.pointerId !== drag?.id) return;
+    release();
+    if (draggedValue != null) setShapePreference(draggedValue);
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => { if (event.pointerId === drag?.id) release(); });
+  }
+  window.addEventListener('blur', release);
+  window.addEventListener('resize', release);
+  button.addEventListener('click', event => {
+    if (!event.detail || draggedValue == null) setShapePreference(!checked());
+    draggedValue = null;
+  });
+}
+setupShapeSwitch(shapeToggle);
 
 function listen(control, sequence, interval, label, symbol = 'play') {
   if (playing === control) return Player.stop();
@@ -201,10 +360,7 @@ function listen(control, sequence, interval, label, symbol = 'play') {
 }
 
 function cueChords(cue) {
-  const chords = cue.steps.map(n => current.chords[n - 1]);
-  const entry = cue.section && practice.firstChord(current, cue.section);
-  if (entry) chords.push(entry);
-  return chords;
+  return cue.steps.map(n => current.chords[n - 1]);
 }
 
 function createCue(cue) {
@@ -223,25 +379,21 @@ function createCue(cue) {
   actions.append(hear, edit);
   wrap.append(title, numbers, chords, actions);
   byId('cues').append(wrap);
+  const positions = cue.steps.map((degree, index) => {
+    if (index) chords.append(node('span', 'arrow', '→'));
+    const position = button('cue-chord', '', () => showChord(degree));
+    position.setAttribute('aria-haspopup', 'dialog');
+    position.append(node('strong'));
+    chords.append(position);
+    return position;
+  });
   return () => {
-    const sequence = cueChords(cue);
-    chords.replaceChildren();
-    sequence.forEach((chord, index) => {
-      if (index) chords.append(node('span', 'arrow', '→'));
-      const symbol = node('strong', null, chord.symbol);
-      const note = index >= cue.steps.length ? 'First chord of your ' + cue.section + '. ' : '';
-      if (chord.degree) {
-        const position = button('cue-chord', note + chord.symbol + ' guitar shape', () => showChord(chord.degree));
-        position.setAttribute('aria-haspopup', 'dialog');
-        position.append(symbol);
-        chords.append(position);
-      } else {
-        symbol.className = 'cue-chord';
-        symbol.title = note.trim();
-        chords.append(symbol);
-      }
+    cueChords(cue).forEach((chord, index) => {
+      const position = positions[index];
+      position.firstElementChild.textContent = chord.symbol;
+      position.title = chord.symbol + ' guitar shape';
+      position.setAttribute('aria-label', position.title);
     });
-    numbers.textContent = sequence.map(c => c.degree || '-').join('-');
   };
 }
 const cueViews = cues.map(createCue);
@@ -249,28 +401,23 @@ function renderCues() {
   cueViews.forEach(update => update());
 }
 
+function rememberKey() {
+  try { localStorage.setItem('chord-helper:key', current.mode + '-' + current.key); } catch { /* Private browsing */ }
+}
+
 function render() {
   Player.stop();
   const mode = tool.elements.mode.value;
   const key = Number(tool.elements.key.value);
   current = Music.family(key, mode);
-  try { localStorage.setItem('chord-helper:key', mode + '-' + key); } catch { /* Private browsing */ }
-  keyInputs.forEach((el, i) => {
-    el.nextElementSibling.textContent = Music.roots[mode][i];
-    byId('compact-key').options[i].textContent = Music.roots[mode][i];
-  });
-  byId('compact-key').value = key;
-  byId('keys').style.setProperty('--key', key);
-  byId('keys').style.setProperty('--column', key % 6);
-  byId('keys').style.setProperty('--row', Math.floor(key / 6));
+  syncKeySlider(mode);
   byId('family-title').textContent = current.name + ' chords';
   current.chords.forEach((chord, i) => {
-    const number = node('span', 'number', chord.degree);
-    const symbol = node('strong', null, chord.symbol);
-    cards[i].replaceChildren(number, symbol, Guitar.diagram(chord));
+    cards[i].querySelector('strong').textContent = chord.symbol;
     cards[i].dataset.size = chord.symbol.length;
     cards[i].setAttribute('aria-label', chord.degree + ', ' + chord.name + ', ' + chord.symbol + ' guitar shape');
   });
+  renderDiagrams();
   const minor = mode === 'minor';
   byId('variation').hidden = !minor;
   if (minor) {
@@ -306,12 +453,13 @@ byId('add-chord').onclick = () => {
   shapeDialog.close();
   practice.open(current, [displayed]);
 };
-byId('practice-dialog').addEventListener('close', renderCues);
 byId('help').addEventListener('click', Player.stop);
 tool.addEventListener('reset', Player.stop);
+tool.addEventListener('change', rememberKey);
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
   if (/^[1-7]$/.test(event.key)) showChord(Number(event.key));
   if (event.key === 'Escape') Player.stop();
 });
 setupTool(render);
+tool.addEventListener('reset', () => requestAnimationFrame(rememberKey));
