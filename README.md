@@ -67,6 +67,4 @@ Tap **Guitar shapes** or slide its switch to show or hide all seven diagrams. Co
 
 ## Development
 
-Run the editor tests with `node --test tests/score.test.js`.
-
 The app uses the portfolio's plain HTML template. The shared header, layout, segmented controls and dialogs live in `css/shared.css` and `js/shared.js`. WorshipMate's mint palette lives in `css/theme.css`. There are no build steps or runtime package dependencies. To host the site, copy `index.html`, `assets/`, `css/`, `js/` and `.nojekyll` together.

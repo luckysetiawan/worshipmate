@@ -184,6 +184,21 @@ button.cue-chord { min-width: 44px; flex: none; }
 @container header (max-width: 17.25rem) {
   .byline { font-size: .8rem; }
 }
+/* Give the phone layout room for the cue controls while respecting the notch.
+   The header and the reference use the same inset. */
+@media (max-width: 579px) {
+  :root {
+    scrollbar-gutter: auto;
+    --shared-inset: max(clamp(16px, 4.5vw, 24px), env(safe-area-inset-left), env(safe-area-inset-right));
+    --header-top: clamp(10px, 1.5svh, 14px);
+    --header-bottom: 12px;
+    --workspace-top: clamp(12px, 1.8svh, 16px);
+  }
+  @container header (max-width: 27rem) {
+    .header-actions button:not(.primary) span, .header-actions .primary .icon { display: none; }
+    .header-actions:has(.primary) { gap: 4px; }
+  }
+}
 /* Preserve the shared header and horizontal insets. Reserve less trailing
    space when the reference already fills the desktop viewport. */
 @media (min-width: 960px) {
@@ -255,6 +270,9 @@ button.cue-chord { min-width: 44px; flex: none; }
 /* On small screens, put longer progressions below the title and picker. */
 @media (max-width: 739px), (max-height: 540px) {
   .cue[data-size="2"] .cue-picker { width: 5.625rem; }
+  #cue-infinity .cue-picker { width: 8.25rem; }
+  #cue-infinity .cue-numbers { padding-inline: 12px 28px; }
+  #cue-infinity .cue-picker .icon { right: 9px; }
   #cue-infinity { grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 3px; }
   #cue-infinity .cue-chords { grid-row: 2; grid-column: 1 / 3; justify-content: space-between; max-width: 300px; }
   #cue-infinity .cue-actions { grid-row: 1 / 3; grid-column: 3; align-self: end; }
@@ -284,9 +302,14 @@ button.cue-chord { min-width: 44px; flex: none; }
 }
 @container (max-width: 19rem) {
   .cue h3 { font-size: .86rem; }
-  .cue-actions { flex-direction: column; }
+  .cue[data-size="2"] .cue-picker { width: 4.875rem; }
+  .cue-chords { gap: 0; }
+  .cue-chord strong { font-size: 1rem; }
   #cue-infinity .cue-chord strong { font-size: .87rem; }
   #family-title { font-size: 1.05rem; }
+}
+@container (width < 17rem) {
+  .cue-actions { flex-direction: column; }
 }
 @media (max-width: 959px) and (max-height: 835px) {
   .workspace:has(> .comparison) { gap: 9px; }
@@ -295,6 +318,19 @@ button.cue-chord { min-width: 44px; flex: none; }
 }
 @media (max-width: 959px) {
   .workspace:has(> .comparison) { padding-bottom: 6px; }
+}
+@media (max-width: 579px) {
+  .workspace:has(> .comparison) {
+    gap: clamp(6px, 1svh, 10px);
+    padding-bottom: 8px;
+  }
+  .chord-card { padding-block: 5px; }
+  .chord-card strong { min-height: min(8cqw, 30px); font-size: min(8cqw, 1.85rem); }
+  .cue[data-size="2"] { padding-top: 3px; }
+  .cue h3 { line-height: 1.15; }
+  #cue-infinity { padding-block: 0; }
+  #cue-infinity .cue-picker { grid-column: 2 / 4; grid-row: 1; justify-self: end; }
+  #cue-infinity .cue-actions { grid-row: 2; }
 }
 @media (max-width: 479px) and (max-height: 739px) {
   #keys { height: 44px; }
@@ -373,12 +409,182 @@ button.cue-chord { min-width: 44px; flex: none; }
 }
 @media (max-width: 479px) and (max-height: 680px) {
   .workspace:has(> .comparison) { padding-top: 12px; gap: 4px; }
-  #family.with-shapes .chord-card { grid-template-rows: 20px auto; padding-block: 2px; }
-  #family.with-shapes .fretboard { width: 7.5svh; }
 }
 @media (min-width: 640px) and (max-height: 385px) {
   .workspace:has(> .comparison) { padding-block: 6px 2px; gap: 2px; }
-  #family.with-shapes .fretboard { width: clamp(36px, 100svh - 324px, 12svh); }
+}
+/* Use the space left with Safari's bars visible. The body supplies the
+   safe-area padding. Keep normal document scrolling available for zoom. */
+@media (max-width: 579px) and (orientation: portrait),
+       (max-width: 959px) and (max-height: 480px) and (orientation: landscape) {
+  main {
+    container: phone / size;
+    height: calc(100svh - var(--safe-top) - var(--safe-bottom));
+    display: grid;
+    grid-template-rows: max-content minmax(0, 1fr);
+  }
+}
+/* Put the reference on the left and the cues on the right when rotated. */
+@media (max-width: 959px) and (max-height: 480px) and (orientation: landscape) {
+  :root { scrollbar-gutter: auto; }
+  main {
+    padding: 5px max(10px, env(safe-area-inset-right)) 5px max(10px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "header comparison" "controls comparison" "overview comparison";
+    gap: 4px 16px;
+  }
+  main:has(.with-shapes) { grid-template-rows: max-content max-content minmax(0, 1fr); }
+}
+@container phone (height > 0px) {
+  #tool { gap: clamp(4px, 1cqh, 10px); padding-block: clamp(5px, 1.5cqh, 14px) 10px; }
+  /* Reserve the controls and cues first. Both diagram rows share the
+     remaining height, including when minor mode adds a variation. */
+  .overview:has(.with-shapes) {
+    display: flex; flex-direction: column; align-self: stretch;
+    flex: 0 1 264px; min-height: 146px;
+  }
+  #family.with-shapes {
+    flex: 1; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 5px; margin-top: 3px;
+  }
+  #family.with-shapes .chord-card {
+    grid-template-rows: 22px minmax(0, 1fr); justify-content: stretch;
+    gap: 1px 4px; padding: 2px 0; min-height: 0;
+  }
+  #family.with-shapes .number { justify-self: end; }
+  #family.with-shapes .chord-card strong { justify-self: start; }
+  #family.with-shapes .fretboard { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+  #tool .comparison { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #cues { display: grid; flex: 1 0 auto; }
+  #cue-infinity { padding-block: 0; grid-template-rows: 44px auto; }
+  #cue-infinity .cue-picker { grid-column: 2 / 4; grid-row: 1; justify-self: end; }
+  #cue-infinity .cue-actions { grid-row: 2; align-self: center; }
+  #variation { flex-wrap: nowrap; gap: 8px; padding-top: 2px; }
+  #variation p { flex: 1; font-size: .8125rem; line-height: 1.3; }
+  #variation button { font-size: .875rem; }
+}
+@container phone (height >= 810px) {
+  .cue[data-size="2"] { align-content: center; }
+  .cue[data-size="2"] h3 { grid-column: 1 / -1; }
+  .cue[data-size="2"] .cue-actions { grid-row: 2; }
+}
+@container phone (height < 880px) {
+  .app-header {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: clamp(4px, 4cqh - 17px, 10px);
+  }
+  .app-header h1 { font-size: clamp(1.25rem, 15vw - 2rem, 2.125rem); }
+  .app-header .byline { justify-self: start; min-height: 22px; font-size: .8rem; }
+  .app-header .header-actions { grid-column: 2; grid-row: 1 / 3; }
+}
+@container phone (height < 810px) {
+  /* A short transition fits beside its label. Keep the full second row
+     available for the four Open worship chords. */
+  .cue[data-size="2"] {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 2px; padding: 0; min-height: 45px;
+  }
+  .cue[data-size="2"] h3 { grid-column: auto; font-size: .875rem; }
+  .cue[data-size="2"] .cue-picker { width: 4.875rem; }
+  .cue[data-size="2"] .cue-chords { gap: 2px; }
+  .cue[data-size="2"] .cue-actions { grid-area: auto; align-self: center; }
+  .cue[data-size="2"] .cue-chord strong { font-size: 1rem; }
+  .cue-head { min-height: 26px; margin-bottom: 2px; }
+}
+@container phone (height < 810px) and (width < 415px) {
+  .cue h3 .icon { display: none; }
+  .cue[data-size="2"] .cue-chord { min-width: 39px; }
+  .cue .cue-actions button { width: 40px; }
+  .cue-play::before { inset: 50% auto auto 50%; width: 30px; height: 30px; translate: -50% -50%; }
+}
+@container phone ((height < 810px) and (width < 370px)) or ((orientation: landscape) and (width < 716px)) {
+  .cue .cue-actions button { width: 36px; }
+  .cue[data-size="2"] .cue-chord { min-width: 36px; }
+  .cue[data-size="2"] .cue-chord strong { font-size: .875rem; }
+  .cue[data-size="2"] h3 { font-size: .8125rem; }
+}
+@container phone (height < 735px) {
+  .controls { grid-template-columns: minmax(0, 1fr) min(46%, 168px); gap: 6px; }
+  .key-heading { position: absolute; clip-path: inset(50%); }
+  .key-picker { grid-column: 1; }
+  .controls .choices { grid-column: 2; grid-row: 1; }
+  #keys { height: 48px; }
+}
+@container phone (orientation: portrait) and (height < 740px) and (width >= 370px) {
+  .controls { grid-template-columns: auto minmax(0, 1fr) min(40%, 158px); }
+  .key-heading { position: static; clip-path: none; }
+  .key-picker { grid-column: 2; }
+  .controls .choices { grid-column: 3; }
+}
+@container phone (height < 650px) {
+  #family { gap: 5px; margin-top: 3px; }
+  #family .chord-card { flex-direction: row; padding: 2px; }
+  #family .chord-card strong { font-size: min(5.5cqw, 1.25rem); min-height: 0; }
+  #family .chord-card:is([data-size="4"], [data-size="5"]) strong { font-size: min(4.3cqw, 1rem); }
+  #family .number { width: 16px; height: 16px; font-size: .7rem; flex: none; }
+  #family.with-shapes .chord-card { grid-template-rows: 20px minmax(0, 1fr); gap: 0 3px; padding-block: 1px; }
+  #family.with-shapes .chord-card strong { font-size: min(5.5cqw, 1.125rem); }
+  #tool { padding-block: 4px 6px; gap: 4px; }
+}
+/* On short phones, give diagrams room when the extra minor cue is visible. */
+@container phone (530px <= height < 625px) and (orientation: portrait) {
+  #tool:has(.with-shapes):has(#variation:not([hidden])) {
+    --cue-height: clamp(36px, 8cqh - 6px, 44px);
+    & .cue, & .comparison button { min-height: var(--cue-height); }
+    & .cue-numbers { height: var(--cue-height); }
+    & #cue-infinity { grid-template-rows: var(--cue-height) auto; }
+  }
+}
+@container phone (height < 600px) and (orientation: portrait) {
+  #family { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  #family .chord-card { grid-column: auto; flex-direction: column; border-radius: 10px; }
+  #family .chord-card[data-size="5"] strong { font-size: min(3.5cqw, .9rem); }
+  .overview:has(.with-shapes) { flex-basis: 138px; min-height: 103px; }
+  #family.with-shapes { grid-template-rows: minmax(0, 1fr); }
+  #family.with-shapes .chord-card { grid-template-columns: 1fr; grid-template-rows: 16px 18px minmax(0, 1fr); }
+  #family.with-shapes .number { justify-self: center; width: 16px; height: 16px; }
+  #family.with-shapes .chord-card strong { justify-self: center; font-size: min(4.4cqw, 1rem); }
+  #family.with-shapes .chord-card:is([data-size="4"], [data-size="5"]) strong { font-size: min(3.5cqw, .9rem); }
+}
+@container phone ((height < 530px) and (orientation: portrait)) or (height < 308px) {
+  #tool { gap: 2px; padding-block: 3px; }
+  #tool .cue, #tool button, #tool .choices label span { min-height: 36px; }
+  #keys, #tool .cue-numbers { height: 36px; }
+  #cue-infinity { grid-template-rows: 36px auto; }
+  .cue-picker::before { inset-block: 2px; }
+  .cue-head { min-height: 22px; margin-bottom: 0; }
+  .overview h2, .cue-head h2 { font-size: 1rem; }
+  #variation p { font-size: .75rem; }
+}
+@container phone (orientation: landscape) {
+  .app-header { grid-area: header; width: 100%; align-self: center; padding-block: 0 4px; column-gap: 4px; }
+  .app-header h1 { font-size: clamp(1.125rem, 6cqw, 1.875rem); }
+  .app-header .byline { font-size: clamp(.7rem, 4cqw, .8rem); }
+  .app-header .header-actions { container-type: normal; flex-wrap: nowrap; --action-gap: 0px; gap: 0; }
+  .app-header .header-actions button { margin-left: 0; min-width: 36px; }
+  .app-header .header-actions .primary { padding-inline: 7px; font-size: .8rem; }
+  .app-header .header-actions button span, .app-header .primary .icon { display: none; }
+  #tool { display: contents; }
+  .controls { grid-area: controls; align-self: center; }
+  .controls .choices label span { font-size: .85rem; }
+  .overview { grid-area: overview; align-self: center; }
+  .overview h2, .cue-head h2 { font-size: min(5.6cqw, 1.1rem); }
+  .family-tools { font-size: min(4.4cqw, .85rem); gap: 4px; }
+  #show-shapes .detail { display: none; }
+  #show-shapes span::first-letter { text-transform: uppercase; }
+  #show-shapes { gap: 4px; }
+  .switch { width: 40px; height: 24px; }
+  #play-all { min-width: 40px; font-size: 0; gap: 0; }
+  #play-all .icon { width: 16px; height: 16px; }
+  #family { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #family .chord-card { grid-column: span 2; }
+  #family .chord-card:nth-child(5) { grid-column: 2 / span 2; }
+  #family.with-shapes .chord-card:is([data-size="4"], [data-size="5"]) strong { font-size: min(4.5cqw, 1rem); }
+  #tool .comparison { grid-area: comparison; }
+  #cues { grid-template-columns: minmax(0, 1fr); }
+  .cue-actions { flex-direction: row; }
+  #cue-infinity .cue-chords { max-width: none; }
 }
 @media (hover: hover) {
   .key-step:hover { background: #ffffff85; }
