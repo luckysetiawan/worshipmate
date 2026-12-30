@@ -8,11 +8,11 @@ Open `index.html` in a modern browser. Keep `assets`, `css` and `js` beside the 
 2. In C major, **Open worship** starts with 4 - 3 - 2 - 5 (F - Em - Dm - G). Choose a different pattern in its dropdown. Tap a chord in the family or the cue, or press 1-7, to see its guitar fingering. Use **Play chord** to hear the shape. Choose ▶ on a cue to hear the whole row, or **+** to add it to Practice.
 3. Open **Practice** to write or paste an arrangement. Enter chord names or numbers separated by spaces, bar lines or newlines. Tap a chord in the bottom bar to insert it at the cursor or replace the selected text. Choose **Use example** in an empty draft to try the editor.
 4. Choose **Try in minor**. The default keeps the same home note. For example, C G Am F becomes Cm Gm A♭ Fm. Play either version and check it against the melody. Select a converted chord to change it, then choose **Editor** to return to the song.
-5. **Reset** returns the reference to C major and restores the default cues. **Clear** in Practice removes the current key's draft after confirmation.
+5. **Reset** clears Practice and restores C major, the default cues and playback settings. **Clear** inside Practice removes the shared song after confirmation.
 
 ## Writing in Practice
 
-Choose the key beside **Practice** to transpose the song. Changing C major to D major turns `C G/B Am F` into `D A/C♯ Bm G`. The numbers stay the same. The chord bar, playback and any cues you add follow the new key. Undo and Redo include key changes. To compare major and minor versions, use **Try in minor** or **Try in major**.
+Change the song key on the main screen or beside **Practice** to transpose the song. Changing C major to D major turns `C G/B Am F` into `D A/C♯ Bm G`. The numbers stay the same. The chord bar, playback and any cues you add follow the new key. Undo and Redo in Practice also update the main screen. To preview the opposite mode without changing the song, use **Try in minor** or **Try in major**.
 
 Use **Names** or **Numbers** on the toolbar to switch the arrangement and the bottom chord bar together. Practice starts in **Names** and remembers your choice across keys. In C major, typing or pasting `1 5 6 4` immediately gives you `C G Am F`. In **Numbers**, finish a chord name with a space or bar line to see its number. Chords without a matching number, such as `G7` and `G/B`, keep their names.
 
@@ -28,7 +28,7 @@ C G | Am F
 
 - The toolbar can duplicate, move or remove the section containing the cursor. On a phone, open **…** for these actions, **Use example** and **Clear**. Undo and Redo also work with Ctrl+Z and Ctrl+Shift+Z (Command on Mac).
 - **Play** follows the chords in order, highlighting the current chord. Bar lines separate groups visually. Use the playback settings for tempo, beats per chord and looping.
-- Each main-screen key has its own locally saved draft. Practice remembers the selected song key in that draft. For example, after changing a C major draft to D major, open Practice from C major to resume it. The separate D major draft stays untouched. Undo history lasts until the editor closes.
+- Practice and the main screen share one song key. After you move the slider, Practice transposes the song when you reopen it, before adding any new chords or cues. Switching Major and Minor maps family chords by degree. Other chords keep their quality and shift by the change in home note. Undo history lasts until the editor closes.
 
 ## Choosing a transition
 
@@ -63,7 +63,7 @@ Tap **Guitar shapes** or slide its switch to show or hide all seven diagrams. Co
 
 - The home chord is always 1. Minor means natural minor. The separate dominant seventh example demonstrates a common variation.
 - The converter maps the seven basic triads by degree. Use # or ♯ for sharp and b or ♭ for flat. Recognized chords outside that family, including D7 or G/B in C major, need a decision before playback. Unrecognized symbols must be corrected. Beat length applies to the whole draft.
-- Each key has its own draft in local browser storage. Moving the site, using another browser or clearing site data may make a draft unavailable. There is no account or cloud sync.
+- The song stays in memory only while this page is open. Close and reopen Practice to resume it. Reset or refresh starts fresh. Copy your chords before leaving if you want to keep them.
 
 ## Development
 

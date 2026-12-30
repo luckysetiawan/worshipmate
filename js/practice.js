@@ -1,14 +1,10 @@
-function createPractice() {
+function createPractice(onKeyChange) {
   const dialog = byId('practice-dialog');
   const clearDialog = byId('clear-dialog');
   const editor = byId('score');
   const lines = byId('score-lines');
   const songKey = byId('practice-key');
   const notation = byId('practice-form').elements.chordNotation;
-  const notationKey = 'chord-helper:notation';
-  try {
-    if (localStorage.getItem(notationKey) === 'numbers') notation.value = 'numbers';
-  } catch { /* Use the default notation without storage. */ }
   setupChoices(byId('notation'));
   const loop = byId('loop');
   setupSwitch(loop, checked => {
@@ -17,48 +13,21 @@ function createPractice() {
   });
   const more = byId('more-tools');
   const settings = byId('play-settings');
-  const drafts = new Map();
-  // The main screen's reference key owns the draft. The song can be played
-  // in a different key without replacing the draft stored under that key.
-  let reference, source, target, draft, edit, playing;
+  let source, target, draft, edit, playing;
   let groups = [], items = [], marks = [];
   const past = [], future = [];
   let lastTyping, activeLine, thirdEnd;
-  const draftId = scale => 'chord-helper:draft:' + scale.name;
 
-  function load(scale) {
-    const key = draftId(scale);
-    if (drafts.has(key)) return drafts.get(key);
-    let data = { sections: Score.parse('[Verse]\n'), songKey: scale.key, key: scale.key };
-    try {
-      const parsed = JSON.parse(localStorage.getItem(key));
-      if (Array.isArray(parsed?.sections) && parsed.sections.length &&
-          parsed.sections.every(s => typeof s?.name === 'string' && typeof s.text === 'string' && s.edits && typeof s.edits === 'object') &&
-          Number.isInteger(parsed.key) && parsed.key >= 0 && parsed.key < 12) {
-        data = parsed;
-        // Older drafts stored only the comparison key in "key".
-        if (!Number.isInteger(data.songKey) || data.songKey < 0 || data.songKey >= 12) data.songKey = scale.key;
-        if (data.sections.some(s => typeof s.header !== 'string')) {
-          data.sections = Score.arrange(data.sections);
-        }
-      }
-    } catch { /* Keep the in-memory editor available without storage. */ }
-    drafts.set(key, data);
-    return data;
-  }
-
-  function save() {
-    const note = byId('storage-note');
-    try {
-      localStorage.setItem(draftId(reference), JSON.stringify(draft));
-      note.replaceChildren(icon('check'), source.key === reference.key ? 'Saved locally' : reference.name + ' draft');
-      note.title = 'Saved locally. Reopen this draft from ' + reference.name + ' on the main screen.';
-      note.classList.remove('unsaved');
-    } catch {
-      note.replaceChildren(icon('info'), 'Not saved');
-      note.title = 'Storage unavailable. This draft will last until you leave the page.';
-      note.classList.add('unsaved');
-    }
+  function reset() {
+    byId('practice-form').reset();
+    loop.setAttribute('aria-pressed', 'false');
+    past.length = future.length = 0;
+    draft = edit = lastTyping = activeLine = thirdEnd = null;
+    groups = [];
+    items = [];
+    marks = [];
+    lines.replaceChildren();
+    byId('chart').replaceChildren();
   }
 
   function chordLabel(chord) {
@@ -100,23 +69,27 @@ function createPractice() {
     if (formatEditor()) replaceSectionText(editor.value);
   }
 
-  function setSongKey(key) {
-    draft.songKey = key;
-    source = Music.family(key, reference.mode);
-    songKey.value = key;
+  function setSongKey(scale) {
+    source = scale;
+    songKey.value = scale.key;
     drawPalette();
+  }
+
+  function transposeTo(scale, start, end) {
+    const result = Music.transpose(Score.format(draft.sections), source, scale, start, end);
+    if (draft.key === source.key) draft.key = scale.key;
+    setSongKey(scale);
+    replaceSectionText(result.text);
+    return result;
   }
 
   songKey.onchange = () => {
     const key = Number(songKey.value);
     if (key === source.key) return;
     remember();
-    const { value, selectionStart, selectionEnd, selectionDirection, scrollTop } = editor;
-    const previous = source;
-    if (draft.key === previous.key) draft.key = key;
-    setSongKey(key);
-    const result = Music.transpose(value, previous, source, selectionStart, selectionEnd);
-    replaceSectionText(result.text);
+    const { selectionStart, selectionEnd, selectionDirection, scrollTop } = editor;
+    const result = transposeTo(Music.family(key, source.mode), selectionStart, selectionEnd);
+    onKeyChange(key);
     showSections(result.start, result.end, selectionDirection);
     update();
     editor.scrollTop = scrollTop;
@@ -124,32 +97,38 @@ function createPractice() {
   };
 
   byId('notation').onchange = () => {
-    try { localStorage.setItem(notationKey, notation.value); } catch { /* Session only. */ }
     lastTyping = null;
     drawPalette();
     formatEditor();
     readScore();
   };
 
-  function open(scale, chords, sectionName) {
+  function open(scale, degrees, sectionName) {
     Player.stop();
-    reference = scale;
-    draft = load(reference);
-    draft.compare = false;
     past.length = future.length = 0;
     lastTyping = null;
     more.setAttribute('aria-expanded', 'false');
     settings.setAttribute('aria-expanded', 'false');
     const keyOptions = mode => Music.roots[mode].map((name, i) => new Option(name + ' ' + mode, i));
-    songKey.replaceChildren(...keyOptions(reference.mode));
-    byId('target').replaceChildren(...keyOptions(reference.mode === 'major' ? 'minor' : 'major'));
-    setSongKey(draft.songKey);
+    songKey.replaceChildren(...keyOptions(scale.mode));
+    byId('target').replaceChildren(...keyOptions(scale.mode === 'major' ? 'minor' : 'major'));
+    // Transpose once to the final slider position, before adding any new cue.
+    // This avoids rewriting the song for every key passed during a drag.
+    if (!draft) {
+      draft = { sections: Score.parse('[Verse]\n'), key: scale.key };
+      setSongKey(scale);
+    } else if (source.key !== scale.key || source.mode !== scale.mode) {
+      transposeTo(scale);
+    } else {
+      setSongKey(scale);
+    }
+    draft.compare = false;
     showSections();
-    if (chords) {
+    if (degrees) {
       remember();
       const sections = draft.sections.slice();
       const last = sections.at(-1);
-      const text = Music.transpose(chords.map(c => c.symbol).join(' '), reference, source).text;
+      const text = degrees.map(degree => Music.parseChord(degree, source).symbol).join(' ');
       if (sectionName) {
         if (!last.text.trim()) sections.pop();
         sections.push({ name: sectionName, text, edits: {} });
@@ -173,7 +152,7 @@ function createPractice() {
     return {
       sections: draft.sections.map(s => ({ ...s, edits: { ...s.edits } })),
       start: editor.selectionStart, end: editor.selectionEnd, direction: editor.selectionDirection,
-      scroll: editor.scrollTop, key: draft.key, songKey: draft.songKey
+      scroll: editor.scrollTop, key: draft.key, songKey: source.key
     };
   }
 
@@ -191,7 +170,10 @@ function createPractice() {
     const state = from.pop();
     draft.sections = state.sections;
     draft.key = state.key;
-    if (state.songKey !== source.key) setSongKey(state.songKey);
+    if (state.songKey !== source.key) {
+      setSongKey(Music.family(state.songKey, source.mode));
+      onKeyChange(source.key);
+    }
     showSections(state.start, state.end, state.direction);
     update();
     editor.scrollTop = state.scroll;
@@ -218,6 +200,7 @@ function createPractice() {
   }
 
   function updateCursor() {
+    if (!draft) return;
     const caret = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
     const before = editor.value.slice(0, caret);
     const line = before.split('\n').length;
@@ -489,7 +472,6 @@ function createPractice() {
       drawScore();
     }
     playbackButtons();
-    save();
   }
 
   function play(control, converted) {
@@ -561,7 +543,6 @@ function createPractice() {
   };
   byId('clear').onclick = () => {
     Player.stop();
-    byId('clear-key').textContent = reference.name;
     clearDialog.returnValue = '';
     clearDialog.showModal();
   };
@@ -613,5 +594,5 @@ function createPractice() {
   byId('practice-form').onsubmit = event => event.preventDefault();
   byId('close-practice').onclick = () => dialog.close();
   dialog.addEventListener('close', Player.stop);
-  return { open };
+  return { open, reset };
 }

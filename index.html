@@ -43,7 +43,6 @@
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
       <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 4v16m8-16v16"/></symbol>
       <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
       <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
     </defs>
@@ -170,7 +169,7 @@
       <details>
         <summary>Writing a practice arrangement</summary>
         <p>Type chords or numbers on as many lines as you need. Separate them with spaces or bar lines (|). Add a heading such as <strong>[Chorus]</strong> on its own line, or choose <strong>+ Section</strong>.</p>
-        <p>Choose the key beside <strong>Practice</strong> to transpose the whole song. Chord numbers stay the same. Use Undo to return to the previous key.</p>
+        <p>Change the key on the main screen or beside <strong>Practice</strong> to transpose the whole song. Chord numbers stay the same. Undo and Redo in Practice also update the main screen.</p>
         <p>Choose <strong>Names</strong> or <strong>Numbers</strong> to change the editor and chord bar together. In Names, typing 6 in C major gives you Am. Chords without a matching number, such as G/B, keep their names.</p>
         <p>Place the cursor where you want a chord or select text to replace. Tap a chord at the bottom to insert it. The toolbar lets you undo, redo, duplicate, move and remove sections.</p>
       </details>
@@ -179,8 +178,8 @@
         <p>Open Practice in the original key. Type chords or numbers separated by spaces. Choose <strong>Try in minor</strong> to keep the home note and rebuild the same numbers in natural minor. Check the melody against the new chords.</p>
       </details>
       <details>
-        <summary>Drafts and reset</summary>
-        <p>Each key on the main screen has its own practice draft in this browser. If you transpose a song in Practice, reopen it from the original key. Reset returns to C major and restores the default cues. To clear a draft, open it and choose Clear.</p>
+        <summary>Practice and reset</summary>
+        <p>Practice and the main screen share one song key. Switching between Major and Minor maps family chords by number. Closing Practice keeps your song on this page. Reset or refresh clears it and restores C major and the default cues.</p>
       </details>
       <button class="got-it">Got it</button>
     </form>
@@ -197,7 +196,7 @@
           <select id="practice-key"></select>
           <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
         </label>
-        <span id="storage-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Saved locally</span>
+        <span id="storage-note" title="Reset or refresh clears this song."><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>Not saved</span>
         <button type="button" id="close-practice" class="close glass-button" aria-label="Close" autofocus>
           <span class="glass" aria-hidden="true"></span>
           <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
@@ -276,7 +275,7 @@
   <dialog id="clear-dialog" aria-labelledby="clear-title" closedby="any">
     <form method="dialog">
       <h2 id="clear-title">Clear this practice draft?</h2>
-      <p>This removes all sections and edits in the <strong id="clear-key"></strong> draft. Other drafts stay saved.</p>
+      <p>This clears all sections and edits from the song shared across all keys.</p>
       <div class="practice-actions">
         <button class="pill" value="cancel" autofocus>Cancel</button>
         <button class="primary" value="clear">Clear draft</button>

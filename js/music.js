@@ -130,10 +130,11 @@ const Music = (() => {
     });
   }
 
-  // Transpose within the same mode. Use the new key's spelling for scale
-  // notes, including slash basses, and shift chromatic notes by the same interval.
+  // Map family chords by degree when switching modes. Other chords retain
+  // their quality and move by the interval between the two home notes.
   function transpose(value, source, destination, start = 0, end = start) {
-    if (source.key === destination.key) return { text: value, start, end };
+    const changeMode = source.mode !== destination.mode;
+    if (!changeMode && source.key === destination.key) return { text: value, start, end };
     const steps = destination.key - source.key;
     const letterSteps = letters.indexOf(destination.name[0]) - letters.indexOf(source.name[0]);
     function moveNote(note) {
@@ -149,6 +150,17 @@ const Music = (() => {
       if (numberToken.test(raw)) return;
       const chord = parseChord(raw, source);
       if (chord.invalid) return;
+      if (changeMode) {
+        const [name, bass] = chord.symbol.split('/');
+        const triad = bass ? parseChord(name, source) : chord;
+        const degree = numberFor(triad, source);
+        if (degree) {
+          const mapped = parseChord(degree, destination).symbol;
+          if (!bass) return mapped;
+          const index = source.chords.findIndex(c => pitch(c.tones[0]) === pitch(bass));
+          return mapped + '/' + (index < 0 ? moveNote(bass) : destination.chords[index].tones[0]);
+        }
+      }
       return chord.symbol.replace(/[A-G][♭♯]?/g, moveNote);
     });
   }

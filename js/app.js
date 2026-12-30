@@ -36,8 +36,11 @@ function button(className, title, action) {
 }
 
 const tool = byId('tool');
-const practice = createPractice();
-let current, displayed, playing = null;
+const practice = createPractice(key => {
+  tool.elements.key.value = key;
+  render();
+});
+let current, displayed, displayedDegree, playing = null;
 // The first pattern in each row is also its reset value.
 const otherTransitions = ['1-4', '1-5', '3M-6'];
 const returnPatterns = ['5-1', '6-2', ...otherTransitions];
@@ -112,7 +115,6 @@ function setupKeySlider(track) {
   function select(target) {
     settle(target);
     updateKey(target);
-    rememberKey();
   }
 
   function release() {
@@ -220,6 +222,7 @@ const shapeDialog = byId('shape-dialog');
 function showChord(chord, degree = chord.degree) {
   Player.stop();
   displayed = chord;
+  displayedDegree = String(degree);
   const shape = Guitar.shape(displayed);
   byId('chord-name').textContent = displayed.name;
   byId('shape-position').textContent = 'Chord ' + degree + ' in ' + current.name + '  ·  ' + displayed.tones.join(' · ');
@@ -263,7 +266,6 @@ function toggleShapes(show) {
 // Leave more room for the four cues on short screens and small phones.
 const roomy = matchMedia('(min-width: 960px) and (min-height: 685px)');
 let showOnDesktop = true;
-try { showOnDesktop = localStorage.getItem('selah:diagrams') !== 'hide'; } catch {}
 let desktopLayout;
 function chooseLayout() {
   if (desktopLayout === roomy.matches) return;
@@ -276,10 +278,7 @@ chooseLayout();
 
 function setShapePreference(show) {
   toggleShapes(show);
-  if (roomy.matches) {
-    showOnDesktop = show;
-    try { localStorage.setItem('selah:diagrams', show ? 'show' : 'hide'); } catch {}
-  }
+  if (roomy.matches) showOnDesktop = show;
 }
 
 // Keep the full label clickable, and let the glass thumb follow a horizontal drag.
@@ -381,7 +380,7 @@ function createCue(cue) {
   let pattern, positions, sequence;
   const hear = button('cue-play', 'Play ' + cue.name, () => listen(hear, sequence, 1.12, ''));
   const edit = button('cue-add', 'Add ' + cue.name + ' to practice',
-    () => practice.open(current, sequence, cue.name));
+    () => practice.open(current, numbers.value.split('-'), cue.name));
   hear.append(icon('play'));
   edit.append(icon('plus'));
   actions.append(hear, edit);
@@ -416,10 +415,6 @@ function renderCues() {
   cueViews.forEach(update => update());
 }
 
-function rememberKey() {
-  try { localStorage.setItem('chord-helper:key', current.mode + '-' + current.key); } catch { /* Private browsing */ }
-}
-
 function render() {
   Player.stop();
   const mode = tool.elements.mode.value;
@@ -446,14 +441,6 @@ function render() {
   renderCues();
 }
 
-try {
-  const match = /^(major|minor)-(\d+)$/.exec(localStorage.getItem('chord-helper:key'));
-  if (match && Number(match[2]) < 12) {
-    tool.elements.mode.value = match[1];
-    tool.elements.key.value = match[2];
-  }
-} catch { /* The app also works with storage disabled. */ }
-
 labelButton(byId('hear'), 'volume', 'Play chord');
 labelButton(byId('play-all'), 'play', 'Play all');
 byId('hear').onclick = event => listen(event.currentTarget, [displayed], 1.7, 'Play chord', 'volume');
@@ -466,15 +453,18 @@ byId('try-dominant').onclick = event => {
 byId('practice').onclick = () => practice.open(current);
 byId('add-chord').onclick = () => {
   shapeDialog.close();
-  practice.open(current, [displayed]);
+  practice.open(current, [displayedDegree]);
 };
 byId('help').addEventListener('click', Player.stop);
-tool.addEventListener('reset', Player.stop);
-tool.addEventListener('change', rememberKey);
+tool.addEventListener('reset', () => {
+  Player.stop();
+  practice.reset();
+  showOnDesktop = true;
+  toggleShapes(roomy.matches);
+});
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
   if (/^[1-7]$/.test(event.key) && event.target.tagName !== 'SELECT') showChord(current.chords[Number(event.key) - 1]);
   if (event.key === 'Escape') Player.stop();
 });
 setupTool(render);
-tool.addEventListener('reset', () => requestAnimationFrame(rememberKey));
