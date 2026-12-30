@@ -290,7 +290,7 @@ function createPractice() {
         }
         const next = sequence[i + 1] || (byId('loop').checked && sequence[0]);
         text.textContent = (items[i].section.name || 'Section') + ' · ' + sequence[i].symbol +
-          (next ? ' → ' + next.symbol : '');
+          (next ? ' - ' + next.symbol : '');
       },
       onEnd() {
         playing = null;

@@ -32,11 +32,14 @@ function button(className, title, action) {
 const tool = byId('tool');
 const practice = createPractice();
 let current, displayed, playing = null;
+// The first pattern in each row is also its reset value.
+const otherTransitions = ['1-4', '1-5', '3M-6'];
+const returnPatterns = ['5-1', '6-2', ...otherTransitions];
 const cues = [
-  { name: 'Repeat chorus', icon: 'repeat', steps: [5] },
-  { name: 'Back to verse', icon: 'return', steps: [5] },
-  { name: 'Go to coda', icon: 'coda', steps: [6] },
-  { name: 'Open worship', icon: 'infinity', steps: [4, 3, 2, 5] }
+  { name: 'Repeat chorus', icon: 'repeat', patterns: returnPatterns },
+  { name: 'Back to verse', icon: 'return', patterns: returnPatterns },
+  { name: 'Go to coda', icon: 'coda', patterns: ['6-2', '5-1', ...otherTransitions] },
+  { name: 'Open worship', icon: 'infinity', patterns: ['4-3-2-5', '1-4-6-5', '1-6-2-5', '4-5-6-3'] }
 ];
 
 // The range provides native keyboard and screen reader controls. Its visual
@@ -204,15 +207,15 @@ const cards = Array.from({ length: 7 }, (_, i) => {
   const surface = node('span', 'glass');
   surface.setAttribute('aria-hidden', 'true');
   card.append(surface, node('span', 'number', i + 1), node('strong'));
-  card.addEventListener('click', () => showChord(i + 1));
+  card.addEventListener('click', () => showChord(current.chords[i]));
   byId('family').append(card);
   return card;
 });
 
 const shapeDialog = byId('shape-dialog');
-function showChord(degree) {
+function showChord(chord, degree = chord.degree) {
   Player.stop();
-  displayed = current.chords[degree - 1];
+  displayed = chord;
   const shape = Guitar.shape(displayed);
   byId('chord-name').textContent = displayed.name;
   byId('shape-position').textContent = 'Chord ' + degree + ' in ' + current.name + '  ·  ' + displayed.tones.join(' · ');
@@ -359,40 +362,48 @@ function listen(control, sequence, interval, label, symbol = 'play') {
   });
 }
 
-function cueChords(cue) {
-  return cue.steps.map(n => current.chords[n - 1]);
-}
-
 function createCue(cue) {
   const wrap = node('div', 'cue');
   wrap.id = 'cue-' + cue.icon;
   const title = node('h3');
   title.append(icon(cue.icon), cue.name);
-  const numbers = node('span', 'cue-numbers', cue.steps.join('-'));
+  const picker = node('div', 'cue-picker');
+  const numbers = node('select', 'cue-numbers');
+  numbers.setAttribute('aria-label', cue.name + ' pattern');
+  for (const pattern of cue.patterns) numbers.append(new Option(pattern.replaceAll('-', ' - '), pattern));
+  picker.append(numbers, icon('down'));
   const chords = node('div', 'cue-chords');
   const actions = node('div', 'cue-actions');
-  const hear = button('cue-play', 'Play ' + cue.name, () => listen(hear, cueChords(cue), 1.12, ''));
+  let pattern, positions, sequence;
+  const hear = button('cue-play', 'Play ' + cue.name, () => listen(hear, sequence, 1.12, ''));
   const edit = button('cue-add', 'Add ' + cue.name + ' to practice',
-    () => practice.open(current, cueChords(cue), cue.name));
+    () => practice.open(current, sequence, cue.name));
   hear.append(icon('play'));
   edit.append(icon('plus'));
   actions.append(hear, edit);
-  wrap.append(title, numbers, chords, actions);
+  wrap.append(title, picker, chords, actions);
   byId('cues').append(wrap);
-  const positions = cue.steps.map((degree, index) => {
-    if (index) chords.append(node('span', 'arrow', '→'));
-    const position = button('cue-chord', '', () => showChord(degree));
-    position.setAttribute('aria-haspopup', 'dialog');
-    position.append(node('strong'));
-    chords.append(position);
-    return position;
-  });
   return () => {
-    cueChords(cue).forEach((chord, index) => {
-      const position = positions[index];
+    // Reuse the buttons across key changes until the pattern changes.
+    if (pattern !== numbers.value) {
+      pattern = numbers.value;
+      chords.replaceChildren();
+      positions = pattern.split('-').map((degree, index) => {
+        if (index) chords.append(node('span', 'cue-separator', ' - '));
+        const position = button('cue-chord', '', () => showChord(sequence[index], degree));
+        position.setAttribute('aria-haspopup', 'dialog');
+        position.append(node('strong'));
+        chords.append(position);
+        return { degree, position };
+      });
+      wrap.dataset.size = positions.length;
+    }
+    sequence = positions.map(({ degree, position }) => {
+      const chord = Music.parseChord(degree, current);
       position.firstElementChild.textContent = chord.symbol;
       position.title = chord.symbol + ' guitar shape';
       position.setAttribute('aria-label', position.title);
+      return chord;
     });
   };
 }
@@ -426,7 +437,7 @@ function render() {
     const home = current.chords[0].symbol;
     byId('variation-text').textContent = 'For a stronger return to ' + home + ', try ' + alt.symbol +
       ' in place of ' + fifth.symbol + '.';
-    labelButton(byId('try-dominant'), 'play', alt.symbol + ' → ' + home);
+    labelButton(byId('try-dominant'), 'play', alt.symbol + ' - ' + home);
   }
   renderCues();
 }
@@ -446,7 +457,7 @@ byId('play-all').onclick = event => listen(event.currentTarget, current.chords, 
 byId('try-dominant').onclick = event => {
   const alt = Music.dominant(current);
   const home = current.chords[0];
-  listen(event.currentTarget, [alt, home], 1.25, alt.symbol + ' → ' + home.symbol);
+  listen(event.currentTarget, [alt, home], 1.25, alt.symbol + ' - ' + home.symbol);
 };
 byId('practice').onclick = () => practice.open(current);
 byId('add-chord').onclick = () => {
@@ -458,7 +469,7 @@ tool.addEventListener('reset', Player.stop);
 tool.addEventListener('change', rememberKey);
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
-  if (/^[1-7]$/.test(event.key)) showChord(Number(event.key));
+  if (/^[1-7]$/.test(event.key) && event.target.tagName !== 'SELECT') showChord(current.chords[Number(event.key) - 1]);
   if (event.key === 'Escape') Player.stop();
 });
 setupTool(render);

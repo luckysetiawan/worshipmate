@@ -5,10 +5,33 @@ Open `index.html` in a modern browser. Keep `assets`, `css` and `js` beside the 
 ## Try it
 
 1. Select Major or Minor, then slide the row of keys. The seven chords and four worship cues follow the key under the glass as you move. Release to keep that key or press Escape to cancel. Tap a key to jump to it, or use the arrows to move one step at a time. The row wraps between B and C.
-2. In C major, **Open worship** shows F → Em → Dm → G for the 4-3-2-5 call. Tap a chord in the family or the cue, or press 1-7, to see its guitar fingering. Use **Play chord** to hear the shape. Choose ▶ on a cue to hear the whole row, or **+** to add it to Practice.
+2. In C major, **Open worship** starts with 4 - 3 - 2 - 5 (F - Em - Dm - G). Choose a different pattern in its dropdown. Tap a chord in the family or the cue, or press 1-7, to see its guitar fingering. Use **Play chord** to hear the shape. Choose ▶ on a cue to hear the whole row, or **+** to add it to Practice.
 3. In **Practice**, enter chord names or numbers separated by spaces. You can also tap the buttons below the sections to append chords to the selected row. Use **+ Section** to add another row. Section names are editable.
 4. Choose **Try in minor**. The default keeps the same home note. For example, C G Am F becomes Cm Gm A♭ Fm. Play either version and check it against the melody. Select any converted chord to edit it.
-5. **Reset** returns the reference to C major. **Clear** in Practice removes the current key's draft after confirmation.
+5. **Reset** returns the reference to C major and restores the default cues. **Clear** in Practice removes the current key's draft after confirmation.
+
+## Choosing a transition
+
+**Repeat chorus** and **Back to verse** default to **5 - 1**. **Go to coda** defaults to **6 - 2**. All three rows offer the same transitions because any section can start on a different chord. Choose each row independently by matching the second number to the first chord of the next section. Your choices follow key and mode changes until you reset or reload the page.
+
+| Transition | In C major |
+| --- | --- |
+| 5 - 1 | G - C |
+| 6 - 2 (often used for a coda) | Am - Dm |
+| 1 - 4 | C - F |
+| 1 - 5 | C - G |
+| 3M - 6 | E - Am |
+
+**3M** means a major triad on the third note of the scale. In C major, 3 is Em and 3M is E. You can also type 3M in Practice.
+
+## Open worship
+
+| Pattern | In C major |
+| --- | --- |
+| 4 - 3 - 2 - 5 (default) | F - Em - Dm - G |
+| 1 - 4 - 6 - 5 | C - F - Am - G |
+| 1 - 6 - 2 - 5 | C - Am - Dm - G |
+| 4 - 5 - 6 - 3 | F - G - Am - Em |
 
 ## Reading the diagrams
 
@@ -19,7 +42,6 @@ Tap **Guitar shapes** or slide its switch to show or hide all seven diagrams. Co
 ## Musical conventions
 
 - The home chord is always 1. Minor means natural minor. The separate dominant seventh example demonstrates a common variation.
-- Repeat chorus and Back to verse both use only chord 5, even when you have saved sections in Practice.
 - The converter maps the seven basic triads by degree. Use # or ♯ for sharp and b or ♭ for flat. Recognized chords outside that family, including D7 or G/B in C major, need a decision before playback. Unrecognized symbols must be corrected. Beat length applies to the whole draft.
 - Each key has its own draft in local browser storage. Moving the site, using another browser or clearing site data may make a draft unavailable. There is no account or cloud sync.
 

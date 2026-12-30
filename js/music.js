@@ -54,6 +54,8 @@ const Music = (() => {
 
   function parseChord(raw, scale) {
     if (/^[1-7]$/.test(raw)) return scale.chords[Number(raw) - 1];
+    // 3M uses a major triad on the third scale note, even when 3 is minor.
+    if (raw === '3M') raw = scale.chords[2].tones[0];
     const token = raw.replaceAll('#', '♯').replace(/([a-gA-G])b/g, '$1♭').replace('°', 'dim');
     const match = /^([a-gA-G][♭♯]?)(maj7|maj|min7|min|m7|m|7|dim|aug|sus2|sus4|sus|add9)?(?:\/([a-gA-G][♯♭]?))?$/.exec(token);
     if (!match) return { symbol: raw, invalid: true };
@@ -66,6 +68,12 @@ const Music = (() => {
     const midi = shapes[suffix].map(n => 60 + pc + n);
     if (bass) midi.unshift(48 + pitch(bass));
     const symbol = root + suffix + (bass ? '/' + bass : '');
+    if (!bass && suffix === '') {
+      // Keep the shape and spelling when Practice reads the cue back by name.
+      const letter = letters.indexOf(root[0]);
+      const tones = midi.map((note, i) => spell((letter + 2 * i) % 7, note));
+      return { symbol, name: root + ' major', tones, midi, suffix };
+    }
     if (symbol === dominant(scale).symbol) return dominant(scale);
     return { symbol, midi };
   }
