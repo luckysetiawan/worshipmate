@@ -78,11 +78,82 @@ const Music = (() => {
     return { symbol, midi };
   }
 
+  function tokens(value) {
+    return value.matchAll(/[^\s,|·\u2013\u2014→-]+/gu);
+  }
   function parseLine(value, scale) {
-    return value.split(/[\s,|·\u2013\u2014→-]+/u).filter(Boolean).map(token => parseChord(token, scale));
+    return Array.from(tokens(value), match => parseChord(match[0], scale));
   }
 
-  return { roots, family, dominant, parseChord, parseLine };
+  function numberFor(chord, scale) {
+    if (chord.degree) return String(chord.degree);
+    if (chord.symbol === scale.chords[2].tones[0]) return '3M';
+    return null;
+  }
+
+  // Translate whole tokens only. Map both ends of a selection through changes
+  // in chord length, leaving separators and even unfinished headings alone.
+  function mapTokens(value, start, end, translate) {
+    let from = start, to = end, lineStart = 0;
+    const text = value.split('\n').map(line => {
+      const base = lineStart;
+      lineStart += line.length + 1;
+      if (/^[ \t]*\[/.test(line)) return line;
+      let output = '', last = 0;
+      for (const match of tokens(line)) {
+        const raw = match[0];
+        const left = base + match.index;
+        const right = left + raw.length;
+        const label = translate(raw, left, right);
+        if (!label || label === raw) continue;
+        const shift = pos => pos <= left ? 0 : pos >= right ? label.length - raw.length
+          : Math.min(pos - left, label.length) - (pos - left);
+        from += shift(start);
+        to += shift(end);
+        output += line.slice(last, match.index) + label;
+        last = match.index + raw.length;
+      }
+      return output + line.slice(last);
+    }).join('\n');
+    return { text, start: from, end: to };
+  }
+
+  const numberToken = /^(?:[1-7]|3M)$/;
+
+  function notation(value, scale, numbers, start = 0, end = start, typing = false) {
+    return mapTokens(value, start, end, (raw, left, right) => {
+      // A typed A may still become Am or A7. Wait for a separator or blur.
+      if (numbers && typing && start > left && start <= right) return;
+      if (!numbers && !numberToken.test(raw)) return;
+      const chord = parseChord(raw, scale);
+      return numbers ? numberFor(chord, scale) : chord.symbol;
+    });
+  }
+
+  // Transpose within the same mode. Use the new key's spelling for scale
+  // notes, including slash basses, and shift chromatic notes by the same interval.
+  function transpose(value, source, destination, start = 0, end = start) {
+    if (source.key === destination.key) return { text: value, start, end };
+    const steps = destination.key - source.key;
+    const letterSteps = letters.indexOf(destination.name[0]) - letters.indexOf(source.name[0]);
+    function moveNote(note) {
+      const pc = (pitch(note) + steps + 12) % 12;
+      const inKey = destination.chords.find(c => c.midi[0] === pc + 60);
+      if (inKey) return inKey.tones[0];
+      const letter = (letters.indexOf(note[0]) + letterSteps + 7) % 7;
+      const name = spell(letter, pc);
+      // The editor accepts single accidentals only.
+      return name.length > 2 ? roots.major[pc] : name;
+    }
+    return mapTokens(value, start, end, raw => {
+      if (numberToken.test(raw)) return;
+      const chord = parseChord(raw, source);
+      if (chord.invalid) return;
+      return chord.symbol.replace(/[A-G][♭♯]?/g, moveNote);
+    });
+  }
+
+  return { roots, family, dominant, parseChord, parseLine, tokens, numberFor, notation, transpose };
 })();
 
 if (typeof module !== 'undefined') module.exports = Music;

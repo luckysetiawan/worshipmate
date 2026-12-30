@@ -83,7 +83,7 @@ button, label { -webkit-tap-highlight-color: transparent; }
   background: #ffffff75; box-shadow: inset 0 0 0 1px var(--rule), inset 0 2px 3px #ffffffd4, 0 2px 5px #192f2909;
 }
 #play-all .icon, .cue-play .icon { width: 1.03em; height: 1.03em; }
-#show-shapes { gap: 9px; touch-action: pan-y pinch-zoom; user-select: none; }
+#show-shapes, #loop { gap: 9px; touch-action: pan-y pinch-zoom; user-select: none; }
 .switch {
   --count: 2;
   --position: var(--drag, var(--selection, 0));
@@ -96,18 +96,20 @@ button, label { -webkit-tap-highlight-color: transparent; }
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: clamp(8px, 1.2cqw, 18px); margin-top: clamp(8px, 3svh - 15px, 17px);
 }
-.chord-card {
+.glass-button {
   --surface: #ffffffa6;
   position: relative; isolation: isolate;
-  flex-direction: column; gap: clamp(4px, .75svh, 9px); line-height: 1.1;
-  padding-block: clamp(7px, 4.5svh - 25px, 20px);
-  border-radius: clamp(14px, 1.6cqw, 22px);
   border: 1px solid transparent;
 }
-.chord-card .glass {
+.glass-button > .glass {
   --tint: var(--surface);
   --light: 46%;
   position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
+}
+.chord-card {
+  flex-direction: column; gap: clamp(4px, .75svh, 9px); line-height: 1.1;
+  padding-block: clamp(7px, 4.5svh - 25px, 20px);
+  border-radius: clamp(14px, 1.6cqw, 22px);
 }
 .number {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
@@ -383,9 +385,8 @@ button.cue-chord { min-width: 44px; flex: none; }
   #keys:not(.held) .key-strip span:hover { color: var(--accent); font-weight: 550; }
   .link:hover, .family-tools button:hover, .cue-actions button:hover { color: var(--accent); }
   .pill:hover { background: var(--ink); color: white; }
-  .append:hover { border-color: var(--accent); color: var(--accent); }
   #play-all:hover, .cue-play:hover::before, .cue-picker:hover::before { background: var(--selected); }
-  .chord-card:hover { --surface: var(--selected); }
+  .glass-button:hover { --surface: var(--selected); }
   .cue-chord:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -395,8 +396,8 @@ button.cue-chord { min-width: 44px; flex: none; }
     --distance: max(var(--slot) - var(--offset), var(--offset) - var(--slot));
     scale: calc(1 + .06 * max(0, 1 - var(--distance)));
   }
-  .chord-card { --settle: .3s cubic-bezier(.22, 1.18, .36, 1); }
-  .chord-card:active .glass { scale: 1.04; }
+  .glass-button { --settle: .3s cubic-bezier(.22, 1.18, .36, 1); }
+  .glass-button:active > .glass { scale: 1.04; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .key-ruler { mask-image: none; }
@@ -417,42 +418,138 @@ button.cue-chord { min-width: 44px; flex: none; }
 #shape-dialog b:not(:first-child) { margin-left: 7px; }
 #barre { font-size: .91rem; text-align: center; }
 
-/* Practice */
-#practice-dialog { width: min(710px, 100% - 2 * var(--safe-side) - 24px); scroll-padding-block: 72px 78px; }
-#practice-dialog form { padding: 0 clamp(18px, 3vw, 32px); container-type: inline-size; }
-#practice-dialog header { position: sticky; top: 0; padding: 14px 0 8px; z-index: 2; background: var(--paper); }
-#practice-dialog p { margin: 8px 0 16px; }
-#practice-dialog .caption { margin: 8px 0 0; font-size: .85rem; }
-#practice-dialog .instructions { font-size: .93rem; margin-top: 0; }
-dialog input:not([type="checkbox"]), dialog select {
-  min-width: 0; max-width: 100%; min-height: 44px; padding: 7px 10px; color: var(--ink);
-  font: inherit; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: transparent;
+/* Practice uses a fixed frame. Only the score or comparison scrolls. */
+#practice-dialog, #clear-dialog {
+  --frost: linear-gradient(140deg, #fffffff2, #f3f8f5de 42%, #e6f4eced);
+  --rim: inset 0 0 0 1px #ffffffd9, inset 0 2px 4px #ffffffa6;
+  background: var(--frost);
+  -webkit-backdrop-filter: blur(28px) saturate(130%);
+  backdrop-filter: blur(28px) saturate(130%);
+  box-shadow: var(--rim), 0 16px 72px var(--dialog-shadow);
+  border-radius: 28px;
 }
-dialog select { cursor: pointer; }
-dialog input:focus-visible, dialog select:focus-visible { outline-offset: 0; }
+#practice-dialog {
+  --height: calc(var(--visible-height, 100dvh) - var(--safe-top) - var(--safe-bottom));
+  --inset: clamp(16px, 3.1vw, 30px);
+  --frame: clamp(6px, 3.5vw - 12px, 20px);
+  width: min(960px, 100% - 2 * var(--safe-side) - 40px);
+  height: min(820px, var(--height) - 48px); max-height: none;
+  top: calc(var(--visible-top, 0px) + var(--safe-top) + (var(--height) - min(820px, var(--height) - 48px)) / 2);
+  bottom: auto; margin-block: 0; overflow: hidden;
+}
+#practice-form {
+  padding: 0; height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr); container: practice / size; --focus-offset: -2px;
+}
+.practice-header { gap: 12px; padding: 16px var(--inset) 12px; }
+.practice-header > .icon { width: 25px; height: 25px; color: var(--accent); }
+#practice-title { font-weight: 600; font-size: 1.5rem; }
+.practice-key { --surface: #dceee5cc; display: flex; align-items: center; flex: none; color: var(--accent); border-radius: 24px; }
+#practice-dialog #practice-key {
+  appearance: none; color: inherit; background: transparent; border: none; box-shadow: none;
+  font-size: .9rem; font-weight: 550; padding: 0 32px 0 14px; border-radius: inherit;
+}
+.practice-key .icon { position: absolute; right: 10px; width: 16px; height: 16px; pointer-events: none; }
+#storage-note { display: flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: .8125rem; line-height: 1.3; }
+#storage-note.unsaved, #warning { color: var(--danger); }
+#close-practice { background: transparent; margin-right: -8px; flex: none; }
+#close-practice .glass, #play-settings .glass { inset: 3px; }
+#practice-dialog select, #tempo {
+  color: var(--ink); background: #ffffffa6; box-shadow: var(--lens-shadow); font: inherit; border: 0;
+  min-width: 0; max-width: 100%; border-radius: 20px; height: 38px; padding: 0 10px;
+}
+#practice-dialog select, #practice-dialog label { cursor: pointer; }
 dialog .link, dialog .pill, dialog .primary { font-size: .9rem; }
-dialog .small { width: 40px; min-height: 44px; color: var(--muted); }
-dialog .small:disabled { opacity: .28; }
-.song-section + .song-section { border-top: 1px solid var(--rule); }
-.song-section {
-  display: grid; grid-template-columns: minmax(80px, .42fr) minmax(120px, 1fr) auto; gap: 8px;
-  padding: 3px 0;
+
+.toolbar, #section-tools { display: flex; align-items: center; gap: 3px; }
+.toolbar.glass-track {
+  --track-fill: #ffffff80;
+  --track-shadow: var(--lens-shadow);
 }
-dialog .song-section input:not([type="checkbox"]) { border: 0; }
-.song-section.active .section-name { color: var(--accent); font-weight: 550; }
-.song-section .chord-input { font-variant-numeric: tabular-nums; color: var(--muted); }
-.song-section .chord-input::placeholder { color: var(--muted); font-weight: normal; }
-.section-tools { grid-column: 3; grid-row: 1; display: flex; }
-#palette { grid-template-columns: repeat(7, minmax(0, 1fr)); padding-block: 6px; border-block: 1px solid var(--rule); gap: 6px; }
-.append { color: var(--accent); font-weight: 550; border-radius: 24px; }
-.append:hover { background: var(--selected); }
-.append small { color: var(--muted); font-weight: 400; }
-.toolbar { justify-content: start; gap: 18px; }
-#clear { margin-left: auto; color: var(--muted); }
-#compare, .transport { padding-top: 12px; margin-top: 6px; border-top: 1px solid var(--rule); }
-#compare h3 { font-size: 1.15rem; letter-spacing: -.03em; font-weight: 550; line-height: 1.2; }
-#compare .heading label { flex: none; }
-#chart h4 { margin: 7px 0 2px; font-size: 1rem; font-weight: 550; overflow-wrap: anywhere; }
+.toolbar {
+  z-index: 2; justify-content: flex-start; min-height: 52px;
+  padding: 5px 6px; margin: 0 var(--frame) 12px;
+  color: var(--muted); font-size: .9rem;
+}
+.toolbar button { min-width: 40px; min-height: 40px; padding-inline: 8px; gap: 6px; border-radius: 22px; }
+.toolbar button:disabled { opacity: .35; cursor: default; }
+.toolbar .icon { width: 19px; height: 19px; stroke-width: 1.8; }
+.tool-divider { margin-inline: 6px; height: 20px; width: 1px; background: var(--rule); }
+#add-section, #example, #back-editor { color: var(--accent); font-weight: 550; }
+#section-tools { flex: 1; }
+#clear, #example, #restore { margin-left: auto; }
+/* Keep each stop the same width as its selected label changes weight. */
+#notation { flex: none; margin-left: 9px; width: 10.875rem; }
+#notation label span { font-size: .85rem; min-height: 32px; padding-inline: 2px; }
+#more-tools, #section-tools button span, #play-settings { display: none; }
+#more-tools[aria-expanded="true"] { background: var(--selected); box-shadow: var(--lens-shadow); }
+#play-settings[aria-expanded="true"] { --surface: var(--selected); }
+#score-editor, #compare {
+  margin-inline: var(--frame); border-radius: 18px; overflow: hidden;
+  box-shadow: 0 0 0 1px #192f2912, 0 2px 7px #192f2908;
+}
+#score-editor {
+  --gutter: 64px; --line: 36px; position: relative; min-height: 0;
+  background: linear-gradient(to right, #f7faf8 calc(var(--gutter) - 1px), #e5eee9 calc(var(--gutter) - 1px) var(--gutter), white var(--gutter));
+}
+#score, #score-lines {
+  position: absolute; inset: 0; width: 100%; height: 100%; resize: none;
+  padding: 20px 22px 28px calc(var(--gutter) + 24px); margin: 0; border: 0; border-radius: 0;
+  font: 500 1.1875rem/var(--line) 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; word-spacing: .2em;
+  scrollbar-gutter: stable; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+#score { color: var(--ink); background: transparent; outline: 0; caret-color: var(--accent); }
+#score-editor:focus-within { box-shadow: 0 0 0 1.5px #16675085, 0 2px 8px #16675012; }
+#score-lines { pointer-events: none; color: transparent; scrollbar-color: transparent transparent; }
+.score-line { position: relative; min-height: var(--line); }
+.score-line::before {
+  content: attr(data-line); position: absolute; right: calc(100% + 42px); font: 400 .8125rem/var(--line) monospace;
+  color: #70867c; font-variant-numeric: tabular-nums;
+}
+.score-line.current::before { color: var(--accent); font-weight: 700; }
+.score-line[data-hint]::after {
+  content: attr(data-hint); color: #6e8278; font: 400 1rem/var(--line) -apple-system, Arial, sans-serif;
+  position: absolute; left: 0; white-space: nowrap; word-spacing: normal; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.score-heading, .score-line .sounding {
+  background: var(--selected); box-shadow: 0 0 0 4px var(--selected); border-radius: 3px;
+}
+.score-line .sounding { background: #a9e5cb; box-shadow: 0 0 0 4px #a9e5cb; }
+.score-line .invalid { text-decoration: underline wavy var(--danger); text-underline-offset: 4px; }
+.score-status {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px var(--inset) 0; min-height: 30px; color: var(--muted); font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.score-status:has(#warning:not([hidden]), #now-playing:not(:empty)) :is(#score-count, #cursor-position),
+#now-playing:empty { display: none; }
+#now-playing { color: var(--accent); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#warning { overflow-wrap: anywhere; }
+.transport { gap: 10px; padding: 12px var(--frame) 14px; justify-content: flex-start; }
+.transport .primary, .practice-actions .primary {
+  background: var(--accent) linear-gradient(#ffffff1f, transparent 55%);
+  box-shadow: var(--lens-shadow);
+}
+.transport .primary { min-width: 105px; }
+.transport .pill, .practice-actions .pill { background: #ffffffa6; box-shadow: var(--lens-shadow); border-color: transparent; }
+#timing { margin-left: auto; gap: 18px; color: var(--muted); font-size: .875rem; }
+#timing label { justify-content: center; gap: 6px; }
+#timing label > span { margin-left: -3px; }
+#tempo { width: 72px; text-align: center; }
+#beats { width: 52px; }
+#loop { border-radius: 22px; --focus-offset: 2px; }
+#loop[aria-pressed="true"] { color: var(--accent); }
+#palette { grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 var(--frame) 21px; gap: 10px; }
+.append {
+  flex-direction: column; gap: 3px; padding: 8px 0 10px; color: var(--accent); border-radius: 17px; line-height: 1.2;
+}
+.append small { font-size: .78rem; font-weight: 500; color: var(--muted); }
+.append strong { font-size: 1.4rem; color: inherit; font-weight: 600; letter-spacing: -.03em; }
+#compare { overflow-y: auto; min-height: 0; padding: 18px var(--inset); background: white; }
+#guide { margin: 0 0 16px; font-size: .9rem; }
+#chart h4 { font-size: 1.1rem; font-weight: 550; overflow-wrap: anywhere; }
+.chart-section:not(:empty) { padding: 12px 0; border-top: 1px solid var(--rule); }
 .chart-row {
   display: flex; position: relative; overflow-x: auto; overscroll-behavior: contain;
   scrollbar-width: thin; padding-block: 4px; gap: 6px;
@@ -462,82 +559,166 @@ dialog .song-section input:not([type="checkbox"]) { border: 0; }
   font-weight: 400;
 }
 .chart-row .chart-labels {
-  flex: none; position: sticky; left: 0; z-index: 1; background: var(--paper);
+  flex: none; position: sticky; left: 0; z-index: 1; background: white;
   padding-right: 6px; min-width: 85px; font-size: .9rem;
 }
 .chart-labels strong { color: var(--accent); }
 .chart-row small { font-weight: 450; color: var(--muted); }
 .chart-row .pair { text-align: center; flex: 1 0 62px; min-width: 62px; }
 .chart-row .pair:has(.review) { min-width: 70px; }
-.chart-row .pair > span { padding-inline: 4px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.result { font-weight: 550; color: var(--accent); background: var(--selected); border-radius: 22px; --focus-offset: -2px; }
-.result.review { font-size: .82rem; color: #8b4100; background: #ffe5c7; }
+.chart-row .pair > span { padding-inline: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result { font-weight: 550; color: var(--accent); --surface: var(--selected); border-radius: 22px; --focus-offset: -2px; }
+.result.review { font-size: .82rem; color: #8b4100; --surface: #ffe5c7; }
 .result.changed { text-decoration: underline; text-underline-offset: 4px; }
 .result.editing, .pair.sounding { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pair.sounding .result { background: var(--accent); color: white; }
-#practice-dialog #warning { color: var(--danger); font-size: .92rem; overflow-wrap: anywhere; margin: 8px 0; }
-#replacement { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-#replace-label { flex-basis: 100%; }
+.pair.sounding .result { --surface: var(--accent); color: white; }
+#replacement {
+  padding: 8px var(--inset); display: flex; flex-wrap: wrap; align-items: center;
+  gap: 4px 14px; border-bottom: 1px solid var(--rule);
+}
+#replace-label { flex: 1 1 250px; }
 #cancel-edit { color: var(--muted); }
-.transport { flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
-.transport div { flex-wrap: wrap; justify-content: flex-start; }
-#tempo { width: 76px; }
-#tempo + label { margin-left: 8px; }
-#loop { width: 18px; height: 18px; }
-.transport label { min-height: 44px; cursor: pointer; }
 .practice-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .practice-actions button { min-height: 46px; padding-inline: 8px; }
-#storage-note, #now-playing { text-align: center; }
-.practice-dock {
-  position: sticky; bottom: 0; z-index: 1; margin-top: 12px; padding: 10px 0;
-  border-top: 1px solid var(--rule); background: var(--paper);
-}
-.practice-dock .practice-actions { margin-top: 0; }
-#practice-dialog:has(#now-playing:not(:empty)) { scroll-padding-bottom: 112px; }
-#practice-dialog #now-playing {
-  margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-#now-playing:empty { display: none; }
 #audio-error { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 10px 16px; background: #fff0f0; border-radius: 16px; }
 @media (hover: hover) {
-  dialog button.small:hover, #clear:hover { color: var(--accent); }
+  #practice-dialog .toolbar button:enabled:hover { color: var(--accent); background: var(--selected); box-shadow: var(--lens-shadow); }
+  #close-practice:hover, #loop:hover { color: var(--accent); }
+  #practice-dialog #clear:hover, #practice-dialog #remove-section:hover { color: var(--danger); background: #fce9e7; }
+  .transport button:enabled:is(.primary, .pill):hover, .practice-actions button:hover { color: white; background-color: var(--ink); }
   .result:hover { outline: 1px solid var(--accent); outline-offset: -1px; }
 }
-@media (max-width: 660px) {
-  .song-section { grid-template-columns: minmax(0, 1fr) auto; }
-  .section-tools { grid-column: 2; }
-  .song-section .chord-input { grid-column: 1 / -1; }
-  dialog .small { width: clamp(30px, 10vw, 44px); }
-  dialog input:not([type="checkbox"]), dialog select { font-size: 1rem; }
-  .append { flex-direction: column; gap: 1px; font-size: clamp(.71rem, 3.2vw, .9rem); line-height: 1.35; }
-  .append small { font-size: .72rem; }
-  .transport div { gap: 6px; }
-  #tempo + label { margin-left: 0; }
-  #tempo { width: 62px; }
-  .transport label, dialog .link, dialog .pill, dialog .primary { font-size: .85rem; }
-  #compare .heading select { padding-inline: 4px; }
-  #palette { gap: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .toolbar button:enabled:active, .transport button:enabled:is(.primary, .pill):active { transform: scale(.96); }
+}
+@media (max-width: 740px), (max-height: 530px) {
+  #practice-dialog {
+    width: calc(100% - 2 * var(--safe-side)); height: var(--height);
+    top: calc(var(--visible-top, 0px) + var(--safe-top)); border-radius: 0;
+  }
+}
+@container practice (680px <= width < 840px) {
+  .toolbar, #section-tools { gap: 2px; }
+  .toolbar .tool-divider { margin-inline: 3px; }
+  .toolbar button { min-width: 36px; padding-inline: 6px; }
+}
+@container practice (width < 790px) {
+  #add-bar span { display: none; }
+  #notation { margin-inline: auto 0; width: 9.875rem; }
+  #timing label > span { display: none; }
+  #timing { gap: 8px; }
+  #palette { gap: 6px; }
+  .append[data-size="5"] strong { font-size: 1.12rem; }
+}
+@container practice (width < 680px) {
+  .practice-header { padding-block: 8px; gap: 6px; }
+  .practice-header > .icon { display: none; }
+  #practice-title { font-size: 1.22rem; }
+  #practice-dialog #practice-key { font-size: .82rem; padding: 0 26px 0 10px; height: 36px; }
+  .practice-key .icon { right: 7px; }
+  #storage-note { font-size: .74rem; gap: 3px; }
+  .toolbar { min-height: 48px; font-size: .85rem; gap: 0; margin-bottom: 8px; padding: 4px; }
+  /* Let the open menu blur the score beyond its parent track. */
+  .toolbar:has(#more-tools[aria-expanded="true"]) { --track-filter: none; }
+  .toolbar button { min-width: 36px; padding-inline: 6px; }
+  #more-tools, #play-settings { display: inline-flex; }
+  #section-tools {
+    display: none; position: absolute; top: calc(100% - 3px); left: 50%; transform: translateX(-50%);
+    padding: 6px; background: var(--frost); box-shadow: var(--rim), 0 6px 30px var(--dialog-shadow);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-radius: 22px; border: 1px solid var(--rule); width: min(220px, 100% - 24px);
+  }
+  #section-tools .tool-divider { display: none; }
+  #section-tools button { width: 100%; justify-content: flex-start; gap: 12px; padding-inline: 12px; }
+  #section-tools button span, #more-tools[aria-expanded="true"] + #section-tools { display: block; }
+  #score-editor, #compare { border-radius: 14px; }
+  #score-editor { --gutter: 42px; --line: 32px; }
+  #score, #score-lines { padding: 14px 8px 16px calc(var(--gutter) + 14px); font-size: 1.0625rem; word-spacing: .1em; }
+  .score-line::before { right: calc(100% + 25px); font-size: .75rem; }
+  .score-status { font-size: .76rem; padding-top: 6px; min-height: 25px; }
+  #play-settings { width: 44px; border-radius: 50%; margin-left: auto; color: var(--accent); }
+  #timing { display: none; width: 100%; margin-left: 0; }
+  #play-settings[aria-expanded="true"] + #timing { display: flex; }
+  #practice-dialog select, #tempo { font-size: 1rem; }
+  .transport { flex-wrap: wrap; gap: 6px; padding: 9px 10px; }
+  .transport .pill, .transport .primary { flex: 1; min-width: 0; padding-inline: 4px; font-size: .85rem; }
+  #loop { gap: 6px; }
+  #palette { gap: 5px; padding: 0 10px 14px; }
+  .append { padding: 7px 0; border-radius: 12px; }
+  .append strong { font-size: clamp(.94rem, 4.5cqw, 1.3rem); }
+  .append[data-size="4"] strong { font-size: clamp(.78rem, 3.85cqw, 1.1rem); }
+  .append[data-size="5"] strong { font-size: clamp(.7rem, 3.05cqw, 1rem); }
+  .append small { font-size: .7rem; }
   .chart-row { gap: 4px; font-size: .875rem; }
   .chart-row .pair { flex-basis: clamp(44px, 13vw, 60px); min-width: 44px; }
   .chart-row .chart-labels { font-size: .8rem; min-width: 68px; padding-right: 2px; }
   .chart-row .pair > span { padding-inline: 0; }
   .chart-row .pair:has(.long) { min-width: 62px; }
-  .practice-actions { gap: 6px; }
-  #practice-dialog .instructions { font-size: .9rem; }
-  #practice-dialog form { padding-inline: 14px; }
+  #replace-label { flex-basis: 100%; font-size: .85rem; }
 }
-@container (width < 326px) {
-  #palette { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .append { grid-column: span 2; }
-  .append:nth-child(5) { grid-column: 2 / span 2; }
+@container practice (width < 450px) {
+  #notation { width: 8.75rem; }
+  #notation label span { font-size: .78rem; }
+  .toolbar .tool-divider { margin-inline: 3px; }
+}
+@container practice (width < 400px) {
+  #add-section span { display: none; }
+}
+@container practice (width < 370px) {
+  .toolbar button { min-width: 32px; padding-inline: 4px; }
+  .toolbar { font-size: .8rem; }
+  .toolbar .tool-divider { margin-inline: 1px; }
+  #notation { width: min(8.75rem, 40cqw); }
+  #notation label span { font-size: .75rem; }
+  #storage-note { font-size: .68rem; }
+  #storage-note .icon { display: none; }
+  .transport .pill, .transport .primary { font-size: .8rem; }
+  #timing { gap: 4px; font-size: .8rem; }
+  #tempo { width: 62px; padding-inline: 5px; }
+}
+@container practice (height < 520px) {
+  .practice-header { padding-block: 0; }
+  #practice-title { font-size: 1.1rem; }
+  .toolbar { padding-block: 0; min-height: 40px; margin-bottom: 5px; }
+  .transport { padding-block: 4px; }
+  .score-status:not(:has(#warning:not([hidden]), #now-playing:not(:empty))) { display: none; }
+  #palette { padding-bottom: 7px; }
+  .append { flex-direction: row; gap: 4px; padding: 3px 0; }
+  .append small { display: none; }
+  .append strong { font-size: 1rem; }
+  #score, #score-lines { padding-block: 6px; }
+  #replacement { padding-block: 2px; }
+  #guide { display: none; }
+  #section-tools { max-height: calc(100cqh - 95px); overflow: auto; }
+}
+@media (max-width: 660px) {
+  .practice-actions { gap: 6px; }
+  dialog .link, dialog .pill, dialog .primary { font-size: .85rem; }
 }
 @media (max-width: 365px) {
-  .chart-row { gap: 2px; }
-  .song-section { padding-left: 4px; gap: 4px; }
-  .section-tools { gap: 0; }
-  dialog .small { width: 30px; }
   .practice-actions button { font-size: .8rem; }
-  #compare .heading { flex-wrap: wrap; }
-  #compare .heading label, #target { width: 100%; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #practice-dialog, #clear-dialog { --frost: var(--paper); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  #practice-dialog, #clear-dialog, #section-tools {
+    --frost: var(--paper);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  }
+  #practice-dialog select, #tempo, .transport .pill, .practice-actions .pill,
+  .transport .primary, .practice-actions .primary {
+    background-image: none; box-shadow: none; border: 1px solid currentColor;
+  }
+  #practice-dialog .toolbar button { box-shadow: none; }
+  .pair.sounding .result { color: var(--accent); }
+  #practice-dialog select, #tempo, .transport .pill, .practice-actions .pill { background-color: white; }
+  #score-editor, #compare { outline: 1px solid var(--muted); }
+  #score-editor:focus-within { outline: 2px solid var(--accent); }
+}
+@media (forced-colors: active) {
+  #score-lines { visibility: hidden; }
+  #score { background: Canvas; color: CanvasText; }
+  #practice-dialog #practice-key { appearance: auto; padding-right: 4px; }
+  .practice-key .icon { display: none; }
 }

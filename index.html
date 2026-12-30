@@ -15,6 +15,7 @@
   <script defer src="js/music.js"></script>
   <script defer src="js/guitar.js"></script>
   <script defer src="js/player.js"></script>
+  <script defer src="js/score.js"></script>
   <script defer src="js/practice.js"></script>
   <script defer src="js/app.js"></script>
 </head>
@@ -37,6 +38,14 @@
       <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h1"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-2"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a6 6 0 0 0 0 12h2"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+      <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 4v16m8-16v16"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
     </defs>
   </svg>
 
@@ -159,12 +168,19 @@
         <p>Play a row to hear the selected chords, or choose + to add them to Practice.</p>
       </details>
       <details>
+        <summary>Writing a practice arrangement</summary>
+        <p>Type chords or numbers on as many lines as you need. Separate them with spaces or bar lines (|). Add a heading such as <strong>[Chorus]</strong> on its own line, or choose <strong>+ Section</strong>.</p>
+        <p>Choose the key beside <strong>Practice</strong> to transpose the whole song. Chord numbers stay the same. Use Undo to return to the previous key.</p>
+        <p>Choose <strong>Names</strong> or <strong>Numbers</strong> to change the editor and chord bar together. In Names, typing 6 in C major gives you Am. Chords without a matching number, such as G/B, keep their names.</p>
+        <p>Place the cursor where you want a chord or select text to replace. Tap a chord at the bottom to insert it. The toolbar lets you undo, redo, duplicate, move and remove sections.</p>
+      </details>
+      <details>
         <summary>Trying a song in minor</summary>
         <p>Open Practice in the original key. Type chords or numbers separated by spaces. Choose <strong>Try in minor</strong> to keep the home note and rebuild the same numbers in natural minor. Check the melody against the new chords.</p>
       </details>
       <details>
         <summary>Drafts and reset</summary>
-        <p>Each key has its own practice draft in this browser. Reset returns to C major and restores the default cues. To clear a draft, open Practice in that key and choose Clear.</p>
+        <p>Each key on the main screen has its own practice draft in this browser. If you transpose a song in Practice, reopen it from the original key. Reset returns to C major and restores the default cues. To clear a draft, open it and choose Clear.</p>
       </details>
       <button class="got-it">Got it</button>
     </form>
@@ -172,57 +188,95 @@
 
   <dialog id="practice-dialog" aria-labelledby="practice-title" closedby="any">
     <form method="dialog" id="practice-form" autocomplete="off">
-      <header>
+      <header class="practice-header">
+        <svg class="icon" aria-hidden="true"><use href="#i-practice"/></svg>
         <h2 id="practice-title">Practice</h2>
-        <button type="button" id="close-practice" class="close" aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <label class="practice-key glass-button" title="Transpose song">
+          <span class="glass" aria-hidden="true"></span>
+          <span class="sr-only">Song key</span>
+          <select id="practice-key"></select>
+          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+        </label>
+        <span id="storage-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Saved locally</span>
+        <button type="button" id="close-practice" class="close glass-button" aria-label="Close" autofocus>
+          <span class="glass" aria-hidden="true"></span>
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
       </header>
-      <p class="instructions">Enter chords or numbers with spaces between them, or tap a chord to add it.</p>
-      <div id="sections"></div>
-      <div id="palette" aria-label="Append chord" role="group"></div>
-      <div class="toolbar">
-        <button type="button" id="add-section" class="link"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Section</button>
-        <button type="button" id="example" class="link">Use example</button>
-        <button type="button" id="clear" class="link">Clear</button>
+      <div id="editor-tools" class="toolbar glass-track" role="group" aria-label="Editing tools">
+        <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+        <button type="button" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
+        <span class="tool-divider" aria-hidden="true"></span>
+        <button type="button" id="add-section" aria-label="Add section" title="Add section"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Section</span></button>
+        <button type="button" id="add-bar" aria-label="Insert bar line" title="Insert bar line"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg><span>Bar line</span></button>
+        <button type="button" id="more-tools" aria-expanded="false" aria-controls="section-tools" aria-label="Section actions" title="Section actions"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+        <div id="section-tools">
+          <span class="tool-divider" aria-hidden="true"></span>
+          <button type="button" id="duplicate" aria-label="Duplicate section" title="Duplicate section"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Duplicate section</span></button>
+          <button type="button" id="move-up" aria-label="Move section up" title="Move section up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span>Move section up</span></button>
+          <button type="button" id="move-down" aria-label="Move section down" title="Move section down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Move section down</span></button>
+          <button type="button" id="remove-section" aria-label="Remove section" title="Remove section"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span>Remove section</span></button>
+          <button type="button" id="example">Use example</button>
+          <button type="button" id="clear" hidden>Clear</button>
+        </div>
+        <fieldset id="notation" class="choices">
+          <legend class="sr-only">Chord notation</legend>
+          <label><input type="radio" name="chordNotation" value="names" checked><span>Names</span></label>
+          <label><input type="radio" name="chordNotation" value="numbers"><span>Numbers</span></label>
+        </fieldset>
+      </div>
+      <div class="toolbar glass-track" id="compare-tools" hidden>
+        <button type="button" id="back-editor"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Editor</button>
+        <span class="tool-divider" aria-hidden="true"></span>
+        <label><span class="sr-only">Comparison key</span><select id="target"></select></label>
+        <button type="button" id="restore" hidden>Reset changes</button>
+      </div>
+      <div id="score-editor">
+        <div id="score-lines" aria-hidden="true"></div>
+        <textarea id="score" aria-label="Song chords" aria-describedby="score-help" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea>
+        <span class="sr-only" id="score-help">Type chords or numbers separated by spaces. In Names, numbers 1 to 7 become chords in the current key. Write section names in brackets on their own line. Use the chord bar to insert at the cursor.</span>
       </div>
       <div id="compare" hidden>
-        <div class="heading">
-          <h3>Practice arrangement</h3>
-          <label><span class="sr-only">Change practice key</span><select id="target"></select></label>
-        </div>
-        <div id="chart"></div>
         <p class="caption" id="guide"></p>
+        <div id="chart"></div>
+      </div>
+      <footer class="practice-dock">
         <div id="replacement" hidden>
           <label for="replace-chord" id="replace-label"></label>
           <select id="replace-chord"></select>
           <button type="button" id="apply" class="link">Apply</button>
           <button type="button" id="cancel-edit" class="link">Cancel</button>
         </div>
-        <button type="button" id="restore" class="link" hidden>Reset changes</button>
-      </div>
-      <p id="warning" role="alert" hidden></p>
-      <div class="transport">
-        <div>
-          <label for="tempo">BPM</label>
-          <input type="number" id="tempo" min="40" max="200" value="92" inputmode="numeric">
-          <label for="beats">Beats per chord</label>
-          <select id="beats"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select>
+        <div class="score-status">
+          <span id="score-count"></span>
+          <span id="cursor-position"></span>
+          <span id="now-playing" role="status"></span>
+          <span id="warning" role="alert" hidden></span>
         </div>
-        <label><input id="loop" type="checkbox">Loop</label>
-      </div>
-      <p id="storage-note" class="caption"></p>
-      <footer class="practice-dock">
-        <p id="now-playing" role="status"></p>
-        <div class="practice-actions">
-          <button type="button" class="pill" id="original"></button>
-          <button type="button" class="primary" id="convert"></button>
+        <div class="transport">
+          <button type="button" class="primary" id="original"></button>
+          <button type="button" class="pill" id="convert"></button>
+          <button type="button" id="play-settings" class="glass-button" aria-controls="timing" aria-expanded="false" aria-label="Playback settings" title="Playback settings">
+            <span class="glass" aria-hidden="true"></span>
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+          </button>
+          <div id="timing">
+            <label><input type="number" id="tempo" min="40" max="200" value="92" inputmode="numeric" required>BPM</label>
+            <label><select id="beats" aria-label="Beats per chord"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select>Beats<span> per chord</span></label>
+            <button type="button" id="loop" aria-pressed="false">
+              <span class="switch glass-track" aria-hidden="true"><span class="selection glass"></span></span>
+              Loop
+            </button>
+          </div>
         </div>
+        <div id="palette" aria-label="Insert chord at cursor" role="group"></div>
       </footer>
     </form>
   </dialog>
   <dialog id="clear-dialog" aria-labelledby="clear-title" closedby="any">
     <form method="dialog">
       <h2 id="clear-title">Clear this practice draft?</h2>
-      <p>This removes all sections and edits in this key. Other keys will keep their drafts.</p>
+      <p>This removes all sections and edits in the <strong id="clear-key"></strong> draft. Other drafts stay saved.</p>
       <div class="practice-actions">
         <button class="pill" value="cancel" autofocus>Cancel</button>
         <button class="primary" value="clear">Clear draft</button>

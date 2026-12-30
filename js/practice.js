@@ -1,153 +1,381 @@
 function createPractice() {
   const dialog = byId('practice-dialog');
   const clearDialog = byId('clear-dialog');
+  const editor = byId('score');
+  const lines = byId('score-lines');
+  const songKey = byId('practice-key');
+  const notation = byId('practice-form').elements.chordNotation;
+  const notationKey = 'chord-helper:notation';
+  try {
+    if (localStorage.getItem(notationKey) === 'numbers') notation.value = 'numbers';
+  } catch { /* Use the default notation without storage. */ }
+  setupChoices(byId('notation'));
+  const loop = byId('loop');
+  setupSwitch(loop, checked => {
+    if (checked !== (loop.getAttribute('aria-pressed') === 'true')) Player.stop();
+    loop.setAttribute('aria-pressed', checked);
+  });
+  const more = byId('more-tools');
+  const settings = byId('play-settings');
   const drafts = new Map();
-  let source, target, draft, edit, active, playing;
-  let groups = [];
-  let saved = true;
-  const blank = (name = 'Verse') => ({ name, text: '', edits: {} });
+  // The main screen's reference key owns the draft. The song can be played
+  // in a different key without replacing the draft stored under that key.
+  let reference, source, target, draft, edit, playing;
+  let groups = [], items = [], marks = [];
+  const past = [], future = [];
+  let lastTyping, activeLine, thirdEnd;
   const draftId = scale => 'chord-helper:draft:' + scale.name;
 
   function load(scale) {
     const key = draftId(scale);
     if (drafts.has(key)) return drafts.get(key);
-    let data = { sections: [blank()], key: scale.key, compare: false };
+    let data = { sections: Score.parse('[Verse]\n'), songKey: scale.key, key: scale.key };
     try {
       const parsed = JSON.parse(localStorage.getItem(key));
       if (Array.isArray(parsed?.sections) && parsed.sections.length &&
           parsed.sections.every(s => typeof s?.name === 'string' && typeof s.text === 'string' && s.edits && typeof s.edits === 'object') &&
-          Number.isInteger(parsed.key) && parsed.key >= 0 && parsed.key < 12) data = parsed;
-    } catch { saved = false; }
+          Number.isInteger(parsed.key) && parsed.key >= 0 && parsed.key < 12) {
+        data = parsed;
+        // Older drafts stored only the comparison key in "key".
+        if (!Number.isInteger(data.songKey) || data.songKey < 0 || data.songKey >= 12) data.songKey = scale.key;
+        if (data.sections.some(s => typeof s.header !== 'string')) {
+          data.sections = Score.arrange(data.sections);
+        }
+      }
+    } catch { /* Keep the in-memory editor available without storage. */ }
     drafts.set(key, data);
     return data;
   }
 
   function save() {
+    const note = byId('storage-note');
     try {
-      localStorage.setItem(draftId(source), JSON.stringify(draft));
-      saved = true;
-    } catch { saved = false; }
-    byId('storage-note').textContent = saved
-      ? 'Draft saved for ' + source.name + ' in this browser.'
-      : 'Storage unavailable. This draft will last until you leave the page.';
+      localStorage.setItem(draftId(reference), JSON.stringify(draft));
+      note.replaceChildren(icon('check'), source.key === reference.key ? 'Saved locally' : reference.name + ' draft');
+      note.title = 'Saved locally. Reopen this draft from ' + reference.name + ' on the main screen.';
+      note.classList.remove('unsaved');
+    } catch {
+      note.replaceChildren(icon('info'), 'Not saved');
+      note.title = 'Storage unavailable. This draft will last until you leave the page.';
+      note.classList.add('unsaved');
+    }
   }
+
+  function chordLabel(chord) {
+    return notation.value === 'numbers' ? Music.numberFor(chord, source) || chord.symbol : chord.symbol;
+  }
+
+  function drawPalette() {
+    byId('palette').replaceChildren(...source.chords.map(chord => {
+      const label = chordLabel(chord);
+      const hint = notation.value === 'numbers' ? chord.symbol : chord.degree;
+      const add = button('append glass-button', 'Insert ' + label, () => insert(label));
+      add.dataset.size = label.length;
+      add.append(glassSurface(), node('small', null, hint), node('strong', null, label));
+      return add;
+    }));
+  }
+
+  function formatEditor(typing = false) {
+    const { value, selectionStart, selectionEnd, selectionDirection, scrollTop } = editor;
+    const result = Music.notation(value, source, notation.value === 'numbers', selectionStart, selectionEnd, typing);
+    if (value === result.text) return false;
+    editor.value = result.text;
+    editor.setSelectionRange(result.start, result.end, selectionDirection);
+    editor.scrollTop = scrollTop;
+    return true;
+  }
+
+  // Notation and key changes keep each section's chord substitutions in order.
+  function replaceSectionText(value) {
+    const sections = Score.parse(value);
+    sections.forEach((section, i) => { section.edits = draft.sections[i].edits; });
+    draft.sections = sections;
+  }
+
+  function showSections(start, end = start, direction) {
+    thirdEnd = null;
+    editor.value = Score.format(draft.sections);
+    editor.setSelectionRange(start ?? editor.value.length, end ?? editor.value.length, direction);
+    if (formatEditor()) replaceSectionText(editor.value);
+  }
+
+  function setSongKey(key) {
+    draft.songKey = key;
+    source = Music.family(key, reference.mode);
+    songKey.value = key;
+    drawPalette();
+  }
+
+  songKey.onchange = () => {
+    const key = Number(songKey.value);
+    if (key === source.key) return;
+    remember();
+    const { value, selectionStart, selectionEnd, selectionDirection, scrollTop } = editor;
+    const previous = source;
+    if (draft.key === previous.key) draft.key = key;
+    setSongKey(key);
+    const result = Music.transpose(value, previous, source, selectionStart, selectionEnd);
+    replaceSectionText(result.text);
+    showSections(result.start, result.end, selectionDirection);
+    update();
+    editor.scrollTop = scrollTop;
+    syncScroll();
+  };
+
+  byId('notation').onchange = () => {
+    try { localStorage.setItem(notationKey, notation.value); } catch { /* Session only. */ }
+    lastTyping = null;
+    drawPalette();
+    formatEditor();
+    readScore();
+  };
 
   function open(scale, chords, sectionName) {
     Player.stop();
-    source = scale;
-    draft = load(source);
-    active = draft.sections.length - 1;
+    reference = scale;
+    draft = load(reference);
+    draft.compare = false;
+    past.length = future.length = 0;
+    lastTyping = null;
+    more.setAttribute('aria-expanded', 'false');
+    settings.setAttribute('aria-expanded', 'false');
+    const keyOptions = mode => Music.roots[mode].map((name, i) => new Option(name + ' ' + mode, i));
+    songKey.replaceChildren(...keyOptions(reference.mode));
+    byId('target').replaceChildren(...keyOptions(reference.mode === 'major' ? 'minor' : 'major'));
+    setSongKey(draft.songKey);
+    showSections();
     if (chords) {
+      remember();
+      const sections = draft.sections.slice();
+      const last = sections.at(-1);
+      const text = Music.transpose(chords.map(c => c.symbol).join(' '), reference, source).text;
       if (sectionName) {
-        if (draft.sections[active].text.trim()) {
-          active++;
-          draft.sections.push(blank(sectionName));
-        } else draft.sections[active].name = sectionName;
+        if (!last.text.trim()) sections.pop();
+        sections.push({ name: sectionName, text, edits: {} });
+        draft.sections = Score.arrange(sections);
+      } else {
+        const header = last.header && !last.header.endsWith('\n') ? last.header + '\n' : last.header;
+        sections[sections.length - 1] = { ...last, header, text: last.text + (/\S$/.test(last.text) ? ' ' : '') + text };
+        draft.sections = sections;
       }
-      appendText(chords.map(c => c.symbol).join(' '));
+      showSections();
     }
-    byId('practice-title').textContent = 'Practice in ' + source.name;
-    const mode = source.mode === 'major' ? 'minor' : 'major';
-    byId('target').replaceChildren(...Music.roots[mode].map((name, i) => new Option(name + ' ' + mode, i)));
-    byId('target').value = draft.key;
-    byId('palette').replaceChildren(...source.chords.map(c => {
-      const add = button('append', 'Add ' + c.symbol, () => {
-        appendText(c.symbol);
-        const field = byId('sections').children[active].querySelector('.chord-input');
-        field.value = draft.sections[active].text;
-        field.scrollLeft = field.scrollWidth;
-        update(active);
-      });
-      add.append(node('small', null, c.degree), c.symbol);
-      return add;
-    }));
-    renderSections();
-    dialog.showModal();
-    dialog.scrollTop = 0;
-  }
-
-  function appendText(text) {
-    const section = draft.sections[active];
-    section.text = (section.text.trim() + ' ' + text).trim();
-  }
-
-  function move(index, to) {
-    const [part] = draft.sections.splice(index, 1);
-    draft.sections.splice(to, 0, part);
-    active = to;
-    renderSections(true);
-  }
-
-  function renderSections(focus = false) {
-    const container = byId('sections');
-    container.replaceChildren();
-    draft.sections.forEach((section, i) => {
-      const row = node('div', 'song-section');
-      const name = node('input', 'section-name');
-      name.name = 'section-' + i;
-      name.setAttribute('aria-label', 'Section ' + (i + 1) + ' name');
-      name.placeholder = 'Section ' + (i + 1);
-      name.value = section.name;
-      name.maxLength = 40;
-      const field = node('input', 'chord-input');
-      field.name = 'chords-' + i;
-      field.setAttribute('aria-label', 'Section ' + (i + 1) + ' chords');
-      field.placeholder = 'Chords, e.g. ' + [1, 5, 6, 4].map(n => source.chords[n - 1].symbol).join(' ');
-      field.value = section.text;
-      field.spellcheck = false;
-      field.setAttribute('autocapitalize', 'off');
-      for (const input of [field, name]) {
-        input.addEventListener('focus', () => {
-          active = i;
-          markActive();
-        });
-        input.addEventListener('input', () => {
-          if (input === field) {
-            const after = Music.parseLine(field.value, source);
-            // Keep edits only for chords that still occupy the same position.
-            groups[i].forEach(({ chord }, n) => {
-              if (after[n]?.symbol !== chord.symbol) delete section.edits[n];
-            });
-            section.text = field.value;
-            update(i, after);
-          } else {
-            section.name = name.value;
-            update(i);
-          }
-        });
-      }
-      const tools = node('div', 'section-tools');
-      function action(symbol, label, fn, disabled = false) {
-        const control = button('small', label + ' section ' + (i + 1), fn);
-        control.append(icon(symbol));
-        control.disabled = disabled;
-        tools.append(control);
-      }
-      if (draft.sections.length > 1) {
-        action('up', 'Move up', () => move(i, i - 1), i === 0);
-        action('down', 'Move down', () => move(i, i + 1), i === draft.sections.length - 1);
-      }
-      action('copy', 'Duplicate', () => {
-        draft.sections.splice(i + 1, 0, { ...section, edits: { ...section.edits } });
-        active = i + 1;
-        renderSections(true);
-      });
-      if (draft.sections.length > 1) action('close', 'Remove', () => {
-        draft.sections.splice(i, 1);
-        active = Math.min(i, draft.sections.length - 1);
-        renderSections(true);
-      });
-      row.append(name, tools, field);
-      container.append(row);
-    });
-    markActive();
     update();
-    if (focus) container.children[active].querySelector('.chord-input').focus();
+    dialog.showModal();
+    fitViewport();
+    editor.scrollTop = editor.scrollHeight;
+    syncScroll();
+    if (matchMedia('(pointer: fine)').matches) editor.focus({ preventScroll: true });
   }
 
-  function markActive() {
-    [...byId('sections').children].forEach((el, index) => el.classList.toggle('active', index === active));
+  function snapshot() {
+    return {
+      sections: draft.sections.map(s => ({ ...s, edits: { ...s.edits } })),
+      start: editor.selectionStart, end: editor.selectionEnd, direction: editor.selectionDirection,
+      scroll: editor.scrollTop, key: draft.key, songKey: draft.songKey
+    };
   }
+
+  function remember() {
+    past.push(snapshot());
+    if (past.length > 80) past.shift();
+    future.length = 0;
+    lastTyping = null;
+  }
+
+  function historyStep(from, to) {
+    if (!from.length) return;
+    lastTyping = null;
+    to.push(snapshot());
+    const state = from.pop();
+    draft.sections = state.sections;
+    draft.key = state.key;
+    if (state.songKey !== source.key) setSongKey(state.songKey);
+    showSections(state.start, state.end, state.direction);
+    update();
+    editor.scrollTop = state.scroll;
+    focusEditor();
+  }
+
+  function syncScroll() {
+    lines.scrollTop = editor.scrollTop;
+  }
+
+  function focusEditor() {
+    editor.focus({ preventScroll: true });
+    updateCursor();
+    if (activeLine && activeLine.offsetHeight <= editor.clientHeight) {
+      if (activeLine.offsetTop < editor.scrollTop) editor.scrollTop = activeLine.offsetTop;
+      else if (activeLine.offsetTop + activeLine.offsetHeight > editor.scrollTop + editor.clientHeight)
+        editor.scrollTop = activeLine.offsetTop + activeLine.offsetHeight - editor.clientHeight;
+    }
+    syncScroll();
+  }
+
+  function currentSection() {
+    return Score.locate(draft.sections, editor.selectionStart);
+  }
+
+  function updateCursor() {
+    const caret = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
+    const before = editor.value.slice(0, caret);
+    const line = before.split('\n').length;
+    const col = caret - before.lastIndexOf('\n');
+    byId('cursor-position').textContent = 'Ln ' + line + ', Col ' + col;
+    activeLine?.classList.remove('current');
+    activeLine = lines.children[line - 1];
+    activeLine?.classList.add('current');
+    const { index } = currentSection();
+    byId('move-up').disabled = index === 0;
+    byId('move-down').disabled = index === draft.sections.length - 1;
+    byId('remove-section').disabled = draft.sections.length < 2;
+  }
+
+  // The textarea handles editing and selection. An aligned, noninteractive
+  // layer underneath it paints line numbers, section names and playback.
+  function drawScore() {
+    marks = [];
+    const content = document.createDocumentFragment();
+    editor.value.split('\n').forEach((text, i) => {
+      const line = node('div', 'score-line');
+      line.dataset.line = i + 1;
+      if (/^[ \t]*\[.*\][ \t]*$/.test(text)) {
+        line.append(node('span', 'score-heading', text));
+      } else {
+        let offset = 0;
+        for (const token of Music.tokens(text)) {
+          const mark = node('span', items[marks.length]?.chord.invalid ? 'invalid' : '', token[0]);
+          line.append(text.slice(offset, token.index), mark);
+          offset = token.index + token[0].length;
+          marks.push(mark);
+        }
+        line.append(text.slice(offset));
+        if (!text && !items.length && i === (draft.sections[0].header ? 1 : 0)) {
+          line.dataset.hint = notation.value === 'numbers' ? 'Type numbers or chords…' : 'Type chords or numbers…';
+        }
+      }
+      content.append(line);
+    });
+    lines.replaceChildren(content);
+    updateCursor();
+    syncScroll();
+  }
+
+  function readScore() {
+    const sections = Score.parse(editor.value);
+    // Keep manually chosen chords attached to the unchanged prefix and suffix,
+    // even when a new heading splits a section in two.
+    const before = items.map(item => item.chord);
+    const edits = items.map(item => item.change);
+    if (edits.some(Boolean)) {
+      const parsed = sections.map(s => Music.parseLine(s.text, source));
+      const kept = Score.carryEdits(before, parsed.flat(), edits);
+      let index = 0;
+      parsed.forEach((group, i) => group.forEach((_, j) => {
+        if (kept[index] != null) sections[i].edits[j] = kept[index];
+        index++;
+      }));
+    }
+    draft.sections = sections;
+    update();
+  }
+
+  editor.addEventListener('beforeinput', event => {
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      event.preventDefault();
+      if (event.inputType === 'historyUndo') historyStep(past, future);
+      else historyStep(future, past);
+      return;
+    }
+    const typing = ['insertText', 'deleteContentBackward', 'deleteContentForward', 'insertCompositionText'].includes(event.inputType);
+    if (!typing || !lastTyping || lastTyping.type !== event.inputType || lastTyping.caret !== editor.selectionStart ||
+        editor.selectionStart !== editor.selectionEnd || performance.now() - lastTyping.time > 750) remember();
+  });
+  editor.addEventListener('input', event => {
+    if (!event.isComposing) {
+      // A standalone 3 expands immediately. Let a following M complete 3M.
+      if (thirdEnd != null && event.data === 'M' && editor.selectionStart === thirdEnd + 1 &&
+          editor.value.slice(0, thirdEnd).endsWith(source.chords[2].symbol)) {
+        editor.setRangeText('3M', thirdEnd - source.chords[2].symbol.length, thirdEnd + 1, 'end');
+      }
+      const changed = formatEditor(event.inputType === 'insertText' && event.data?.length === 1);
+      thirdEnd = changed && notation.value === 'names' && event.data === '3' ? editor.selectionEnd : null;
+    }
+    readScore();
+    lastTyping = { type: event.inputType, caret: editor.selectionEnd, time: performance.now() };
+  });
+  editor.addEventListener('compositionend', () => {
+    if (formatEditor()) readScore();
+  });
+  editor.addEventListener('blur', () => {
+    thirdEnd = null;
+    if (notation.value === 'numbers' && formatEditor()) readScore();
+  });
+  editor.addEventListener('scroll', syncScroll);
+  for (const name of ['selectionchange', 'click', 'keyup', 'select']) editor.addEventListener(name, updateCursor);
+  editor.addEventListener('keydown', event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    if (event.shiftKey || key === 'y') historyStep(future, past);
+    else historyStep(past, future);
+  });
+  byId('undo').onclick = () => historyStep(past, future);
+  byId('redo').onclick = () => historyStep(future, past);
+
+  function insert(token) {
+    remember();
+    const change = Score.insertion(editor.value, currentSection(), editor.selectionStart, editor.selectionEnd, token);
+    editor.setRangeText(change.text, change.start, change.end, 'end');
+    readScore();
+    focusEditor();
+  }
+
+  function writeSections(sections, index, key = draft.key) {
+    remember();
+    draft.key = key;
+    draft.sections = Score.arrange(sections);
+    const caret = Score.format(draft.sections.slice(0, index)).length + draft.sections[index].header.length +
+      draft.sections[index].text.trimEnd().length;
+    showSections(caret);
+    update();
+    focusEditor();
+  }
+
+  function sectionAction(action) {
+    const sections = draft.sections.slice();
+    let { index } = currentSection();
+    if (action === 'add') {
+      const name = ['Verse', 'Chorus', 'Bridge', 'Coda'][sections.length] || 'Section ' + (sections.length + 1);
+      if (!editor.value.trim()) sections[0] = { name: 'Verse', text: '' };
+      else sections.splice(++index, 0, { name, text: '' });
+    } else if (action === 'duplicate') {
+      sections.splice(index + 1, 0, sections[index]);
+      index++;
+    } else if (action === 'remove-section') {
+      sections.splice(index, 1);
+      index = Math.min(index, sections.length - 1);
+    } else {
+      const [part] = sections.splice(index, 1);
+      index += action === 'move-up' ? -1 : 1;
+      sections.splice(index, 0, part);
+    }
+    writeSections(sections, index);
+  }
+
+  byId('add-section').onclick = () => sectionAction('add');
+  byId('add-bar').onclick = () => insert('|');
+  for (const id of ['duplicate', 'move-up', 'move-down', 'remove-section']) {
+    byId(id).onclick = () => sectionAction(id);
+  }
+  byId('example').onclick = () => {
+    const sections = [[1, 5, 6, 4], [4, 5, 3, 6]].map((steps, i) => ({
+      name: i ? 'Chorus' : 'Verse', text: steps.map(n => source.chords[n - 1].symbol).join('  ')
+    }));
+    writeSections(sections, 0);
+  };
 
   function arrangeSection(section, chords = Music.parseLine(section.text, source)) {
     return chords.map((chord, index) => {
@@ -174,12 +402,14 @@ function createPractice() {
     byId('chart').querySelectorAll('.editing').forEach(el => el.classList.remove('editing'));
     control.classList.add('editing');
     select.focus();
+    control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  function drawChart(changed) {
+  function drawChart() {
     const chart = byId('chart');
     // Keep a slot even for an empty section so indexes stay aligned.
-    if (changed == null) chart.replaceChildren(...groups.map(() => node('div', 'chart-section')));
+    if (chart.children.length !== groups.length)
+      chart.replaceChildren(...groups.map(() => node('div', 'chart-section')));
     const draw = i => {
       const group = groups[i];
       const slot = chart.children[i];
@@ -197,100 +427,108 @@ function createPractice() {
       for (const item of group) {
         const { chord, result, change } = item;
         const pair = node('div', 'pair');
-        const control = button('result', 'Edit ' + chord.symbol + ' in ' + target.name, () => editChord(item, control));
-        control.textContent = result?.symbol || (chord.invalid ? '?' : 'Review');
+        const control = button('result glass-button', 'Edit ' + chord.symbol + ' in ' + target.name, () => editChord(item, control));
+        control.append(glassSurface(), result?.symbol || (chord.invalid ? '?' : 'Review'));
         control.disabled = Boolean(chord.invalid);
         control.classList.toggle('review', !result || Boolean(chord.invalid));
         control.classList.toggle('long', chord.symbol.length > 4 || result?.symbol.length > 4);
         control.classList.toggle('changed', Boolean(change));
-        pair.append(node('small', null, chord.degree || '-'), node('span', null, chord.symbol), control);
+        pair.append(node('small', null, Music.numberFor(chord, source) || '-'), node('span', null, chord.symbol), control);
         row.append(pair);
       }
       slot.replaceChildren(name, row);
       if (left) row.scrollLeft = left;
     };
-    if (changed == null) groups.forEach((_, i) => draw(i));
-    else draw(changed);
+    groups.forEach((_, i) => draw(i));
   }
 
   function playbackButtons() {
     const original = byId('original');
     const convert = byId('convert');
-    labelButton(original, playing === original ? 'stop' : 'play', playing === original ? 'Stop' : 'Play original');
+    const originalLabel = draft.compare ? 'Play original' : 'Play';
+    labelButton(original, playing === original ? 'stop' : 'play', playing === original ? 'Stop' : originalLabel);
     if (draft.compare) labelButton(convert, playing === convert ? 'stop' : 'play',
       playing === convert ? 'Stop' : 'Play ' + target.mode);
     else convert.textContent = 'Try in ' + target.mode;
   }
 
-  function update(changed, parsed) {
+  function update() {
     Player.stop();
-    if (edit) {
-      byId('chart').querySelector('.editing')?.classList.remove('editing');
-      edit = null;
-    }
-    // Rebuild all groups only for structural changes, a new target or a
-    // fresh comparison. Ordinary edits only parse and draw their section.
-    if (changed == null) {
-      target = Music.family(draft.key, source.mode === 'major' ? 'minor' : 'major');
-      groups = draft.sections.map(section => arrangeSection(section));
-    } else {
-      groups[changed] = arrangeSection(draft.sections[changed], parsed);
-    }
-    const items = groups.flat();
-    if (!items.length) {
-      draft.compare = false;
-      draft.key = source.key;
-      target = Music.family(source.key, target.mode);
-      byId('target').value = source.key;
-    }
-    const invalid = items.find(c => c.chord.invalid);
-    const unresolved = items.some(item => !item.result);
-    const comparing = draft.compare && items.length > 0;
-    byId('compare').hidden = !comparing;
+    edit = null;
     byId('replacement').hidden = true;
+    target = Music.family(draft.key, source.mode === 'major' ? 'minor' : 'major');
+    byId('target').value = draft.key;
+    groups = draft.sections.map(section => arrangeSection(section));
+    items = groups.flat();
+    if (!items.length) draft.compare = false;
+    const invalid = items.find(c => c.chord.invalid);
+    const unresolved = draft.compare && items.some(item => !item.result);
+    const example = !items.length && draft.sections.length === 1 && draft.sections[0].name === 'Verse';
+    byId('example').hidden = !example;
+    byId('clear').hidden = example;
+    byId('editor-tools').hidden = byId('score-editor').hidden = byId('palette').hidden = draft.compare;
+    byId('compare-tools').hidden = byId('compare').hidden = !draft.compare;
+    byId('cursor-position').hidden = draft.compare;
+    byId('undo').disabled = !past.length;
+    byId('redo').disabled = !future.length;
     byId('restore').hidden = !items.some(item => item.change);
-    byId('example').hidden = items.length > 0 || draft.sections.length > 1 || draft.sections[0].name !== 'Verse';
-    byId('clear').hidden = !items.length && draft.sections.length === 1;
     byId('original').disabled = !items.length || Boolean(invalid);
-    byId('convert').disabled = !items.length || Boolean(invalid) || (comparing && unresolved);
-    byId('warning').hidden = !invalid && !(comparing && unresolved);
+    byId('convert').disabled = !items.length || Boolean(invalid) || unresolved;
+    byId('warning').hidden = !invalid && !unresolved;
     byId('warning').textContent = invalid
-      ? 'Check "' + invalid.chord.symbol + '". Use a chord name or number from 1 to 7.'
-      : 'Select Review for each chord outside the basic family before playing the arrangement.';
-    if (comparing) {
-      drawChart(changed);
-      byId('guide').textContent = 'Tap a ' + target.mode + ' arrangement chord to change it. Check how the new chords fit the melody.';
-    } else byId('chart').replaceChildren();
+      ? 'Check "' + invalid.chord.symbol.slice(0, 32) + '". Use a chord name or number from 1 to 7.'
+      : 'Choose a replacement for each chord marked Review.';
+    const count = draft.sections.length;
+    byId('score-count').textContent = count + (count === 1 ? ' section' : ' sections') +
+      '  ·  ' + items.length + (items.length === 1 ? ' chord' : ' chords');
+    if (draft.compare) {
+      drawChart();
+      byId('guide').textContent = 'Select a ' + target.mode + ' chord to change it. Check how the new chords fit the melody.';
+    } else {
+      byId('chart').replaceChildren();
+      drawScore();
+    }
     playbackButtons();
     save();
   }
 
   function play(control, converted) {
     if (playing === control) return Player.stop();
-    if (!byId('tempo').reportValidity()) return;
+    if (!byId('tempo').checkValidity()) {
+      settings.setAttribute('aria-expanded', 'true');
+      byId('tempo').reportValidity();
+      return;
+    }
     Player.stop();
-    const items = groups.flat();
     const sequence = items.map(item => converted ? item.result : item.chord);
+    const label = draft.compare ? chord => chord.symbol : chordLabel;
     const pairs = byId('chart').querySelectorAll('.pair');
     const text = byId('now-playing');
     let highlighted;
     playing = control;
     playbackButtons();
+    const looping = loop.getAttribute('aria-pressed') === 'true';
     Player.play(sequence, 60 / Number(byId('tempo').value) * Number(byId('beats').value), {
-      loop: byId('loop').checked,
+      loop: looping,
       onStep(i) {
         highlighted?.classList.remove('sounding');
-        highlighted = pairs[i];
+        highlighted = draft.compare ? pairs[i] : marks[i];
         highlighted?.classList.add('sounding');
-        if (highlighted) {
+        if (draft.compare && highlighted) {
           const row = highlighted.parentElement;
           const edge = highlighted.offsetLeft - row.scrollLeft;
           if (edge < row.firstChild.offsetWidth || edge + highlighted.offsetWidth > row.clientWidth)
             row.scrollLeft = highlighted.offsetLeft - row.firstChild.offsetWidth;
+          row.scrollIntoView({ block: 'nearest' });
+        } else if (highlighted) {
+          const y = highlighted.getBoundingClientRect().top - lines.getBoundingClientRect().top;
+          if (y < 0 || y + highlighted.offsetHeight > editor.clientHeight)
+            editor.scrollTop += y - editor.clientHeight / 3;
+          syncScroll();
         }
-        const next = sequence[i + 1] || (byId('loop').checked && sequence[0]);
-        text.textContent = (items[i].section.name || 'Section') + ' · ' + sequence[i].symbol +
-          (next ? ' - ' + next.symbol : '');
+        const next = sequence[i + 1] || (looping && sequence[0]);
+        text.textContent = (items[i].section.name || 'Section') + ' · ' + label(sequence[i]) +
+          (next ? ' - ' + label(next) : '');
       },
       onEnd() {
         playing = null;
@@ -301,24 +539,11 @@ function createPractice() {
     });
   }
 
-  byId('add-section').onclick = () => {
-    active = draft.sections.length;
-    draft.sections.push(blank(['Verse', 'Chorus', 'Bridge', 'Coda'][active] || 'Section ' + (active + 1)));
-    renderSections(true);
-  };
-  byId('example').onclick = () => {
-    draft.sections = [blank(), blank('Chorus')];
-    for (const [i, steps] of [[1, 5, 6, 4], [4, 5, 3, 6]].entries()) {
-      draft.sections[i].text = steps.map(n => source.chords[n - 1].symbol).join(' ');
-    }
-    active = 0;
-    renderSections();
-  };
   byId('apply').onclick = () => {
     const choice = byId('replace-chord').value;
     if (Number(choice) === edit.chord.degree) delete edit.section.edits[edit.index];
     else edit.section.edits[edit.index] = choice;
-    update(draft.sections.indexOf(edit.section));
+    update();
   };
   byId('cancel-edit').onclick = () => {
     edit = null;
@@ -336,27 +561,55 @@ function createPractice() {
   };
   byId('clear').onclick = () => {
     Player.stop();
+    byId('clear-key').textContent = reference.name;
     clearDialog.returnValue = '';
     clearDialog.showModal();
   };
   clearDialog.onclose = () => {
     if (clearDialog.returnValue !== 'clear') return;
-    draft.sections = [blank()];
-    draft.key = source.key;
-    draft.compare = false;
-    active = 0;
-    byId('target').value = source.key;
-    renderSections();
+    writeSections([{ name: 'Verse', text: '' }], 0, source.key);
   };
-  byId('tempo').required = true;
-  for (const id of ['tempo', 'beats', 'loop']) byId(id).oninput = Player.stop;
+
+  for (const id of ['tempo', 'beats']) byId(id).oninput = Player.stop;
   byId('original').onclick = event => play(event.currentTarget, false);
   byId('convert').onclick = event => {
     if (draft.compare) return play(event.currentTarget, true);
     draft.compare = true;
     update();
-    byId('compare').scrollIntoView({ block: 'nearest' });
+    byId('compare').scrollTop = 0;
+    byId('back-editor').focus();
   };
+  byId('back-editor').onclick = () => {
+    draft.compare = false;
+    update();
+    focusEditor();
+  };
+
+  for (const toggle of [settings, more]) {
+    toggle.onclick = () => toggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') !== 'true');
+  }
+  dialog.addEventListener('click', event => {
+    if (!more.contains(event.target)) more.setAttribute('aria-expanded', 'false');
+  });
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && more.getAttribute('aria-expanded') === 'true') {
+      event.preventDefault();
+      more.setAttribute('aria-expanded', 'false');
+      more.focus();
+    }
+  });
+
+  // On phones the soft keyboard can shrink the visual viewport without
+  // resizing the page. Keep the editing surface and chord bar together.
+  function fitViewport() {
+    const viewport = window.visualViewport;
+    if (!dialog.open || !viewport || viewport.scale !== 1) return;
+    dialog.style.setProperty('--visible-height', viewport.height + 'px');
+    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    syncScroll();
+  }
+  window.visualViewport?.addEventListener('resize', fitViewport);
+  window.visualViewport?.addEventListener('scroll', fitViewport);
   byId('practice-form').onsubmit = event => event.preventDefault();
   byId('close-practice').onclick = () => dialog.close();
   dialog.addEventListener('close', Player.stop);

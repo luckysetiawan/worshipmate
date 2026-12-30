@@ -20,6 +20,12 @@ function node(tag, className, text) {
   return el;
 }
 
+function glassSurface() {
+  const surface = node('span', 'glass');
+  surface.setAttribute('aria-hidden', 'true');
+  return surface;
+}
+
 function button(className, title, action) {
   const el = node('button', className);
   el.type = 'button';
@@ -201,12 +207,10 @@ function setupKeySlider(track) {
 const syncKeySlider = setupKeySlider(byId('keys'));
 
 const cards = Array.from({ length: 7 }, (_, i) => {
-  const card = node('button', 'chord-card');
+  const card = node('button', 'chord-card glass-button');
   card.type = 'button';
   card.setAttribute('aria-haspopup', 'dialog');
-  const surface = node('span', 'glass');
-  surface.setAttribute('aria-hidden', 'true');
-  card.append(surface, node('span', 'number', i + 1), node('strong'));
+  card.append(glassSurface(), node('span', 'number', i + 1), node('strong'));
   card.addEventListener('click', () => showChord(current.chords[i]));
   byId('family').append(card);
   return card;
@@ -279,7 +283,7 @@ function setShapePreference(show) {
 }
 
 // Keep the full label clickable, and let the glass thumb follow a horizontal drag.
-function setupShapeSwitch(button) {
+function setupSwitch(button, setChecked) {
   const track = button.querySelector('.switch');
   const glass = glassMotion(track);
   const checked = () => button.getAttribute('aria-pressed') === 'true';
@@ -319,7 +323,7 @@ function setupShapeSwitch(button) {
   button.addEventListener('pointerup', event => {
     if (event.pointerId !== drag?.id) return;
     release();
-    if (draggedValue != null) setShapePreference(draggedValue);
+    if (draggedValue != null) setChecked(draggedValue);
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
     button.addEventListener(type, event => { if (event.pointerId === drag?.id) release(); });
@@ -327,11 +331,11 @@ function setupShapeSwitch(button) {
   window.addEventListener('blur', release);
   window.addEventListener('resize', release);
   button.addEventListener('click', event => {
-    if (!event.detail || draggedValue == null) setShapePreference(!checked());
+    if (!event.detail || draggedValue == null) setChecked(!checked());
     draggedValue = null;
   });
 }
-setupShapeSwitch(shapeToggle);
+setupSwitch(shapeToggle, setShapePreference);
 
 function listen(control, sequence, interval, label, symbol = 'play') {
   if (playing === control) return Player.stop();
