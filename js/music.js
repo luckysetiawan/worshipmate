@@ -1,14 +1,14 @@
 // Chord numbers always count from the home note, including in minor keys.
 const Music = (() => {
-  const roots = {
-    major: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'],
-    minor: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B']
-  };
+  // Use one guitar-friendly spelling for each pitch in both modes.
+  const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const roots = { major: notes, minor: notes };
   const scales = {
     major: [0, 2, 4, 5, 7, 9, 11],
     minor: [0, 2, 3, 5, 7, 8, 10]
   };
   const letters = 'CDEFGAB';
+  const accidentals = { b: -1, '♭': -1, '#': 1, '♯': 1 };
   const shapes = {
     '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8],
     '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11],
@@ -16,53 +16,48 @@ const Music = (() => {
   };
 
   function pitch(note) {
-    const accidental = note[1] === '♭' ? -1 : note[1] === '♯' ? 1 : 0;
-    return (scales.major[letters.indexOf(note[0])] + accidental + 12) % 12;
+    const accidental = accidentals[note[1]] || 0;
+    return (scales.major[letters.indexOf(note[0].toUpperCase())] + accidental + 12) % 12;
   }
 
-  // Use each letter once, including E♯ in F♯ major and C♭ in E♭ minor.
-  function spell(letter, semitone) {
-    const distance = (semitone - scales.major[letter] + 12) % 12;
-    const offset = distance > 6 ? distance - 12 : distance;
-    return letters[letter] + (offset < 0 ? '♭' : '♯').repeat(Math.abs(offset));
+  function noteName(semitone) {
+    return notes[(semitone % 12 + 12) % 12];
   }
 
   function family(key, mode) {
-    const root = roots[mode][key];
-    const notes = scales[mode].map((step, i) =>
-      spell((letters.indexOf(root[0]) + i) % 7, key + step));
-    const chords = notes.map((note, i) => {
-      const tones = [0, 2, 4].map(n => notes[(i + n) % 7]);
-      const pc = pitch(note);
-      const midi = tones.map(n => 60 + pc + (pitch(n) - pc + 12) % 12);
+    const scale = scales[mode].map(step => (key + step) % 12);
+    const chords = scale.map((pc, i) => {
+      const note = notes[pc];
+      const midi = [0, 2, 4].map(n => 60 + pc + (scale[(i + n) % 7] - pc + 12) % 12);
+      const tones = midi.map(noteName);
       const suffix = midi[2] - midi[0] === 6 ? 'dim' : midi[1] - midi[0] === 3 ? 'm' : '';
       const quality = suffix === 'dim' ? 'diminished' : suffix === 'm' ? 'minor' : 'major';
       return { degree: i + 1, symbol: note + suffix, name: note + ' ' + quality, tones, midi, suffix };
     });
-    return { key, mode, name: root + ' ' + mode, chords };
+    return { key, mode, name: notes[key] + ' ' + mode, chords };
   }
 
   function dominant(scale) {
     const fifth = scale.chords[4];
-    const letter = (letters.indexOf(fifth.tones[0][0]) + 2) % 7;
+    const midi = shapes['7'].map(n => fifth.midi[0] + n);
     return {
       name: fifth.tones[0] + ' dominant 7th', symbol: fifth.tones[0] + '7',
-      tones: [fifth.tones[0], spell(letter, scale.key + 11), fifth.tones[2], scale.chords[3].tones[0]],
-      midi: shapes['7'].map(n => fifth.midi[0] + n)
+      tones: midi.map(noteName), midi
     };
   }
+
+  const chordPattern = /^([a-gA-G][b#♭♯]?)(maj7|maj|min7|min|m7|m|7|dim|°|aug|sus2|sus4|sus|add9)?(?:\/([a-gA-G][b#♭♯]?))?$/;
 
   function parseChord(raw, scale) {
     if (/^[1-7]$/.test(raw)) return scale.chords[Number(raw) - 1];
     // 3M uses a major triad on the third scale note, even when 3 is minor.
     if (raw === '3M') raw = scale.chords[2].tones[0];
-    const token = raw.replaceAll('#', '♯').replace(/([a-gA-G])b/g, '$1♭').replace('°', 'dim');
-    const match = /^([a-gA-G][♭♯]?)(maj7|maj|min7|min|m7|m|7|dim|aug|sus2|sus4|sus|add9)?(?:\/([a-gA-G][♯♭]?))?$/.exec(token);
+    const match = chordPattern.exec(raw);
     if (!match) return { symbol: raw, invalid: true };
-    const root = match[1].toUpperCase();
-    const bass = match[3]?.toUpperCase();
-    const suffix = (match[2] || '').replace('min', 'm').replace(/^maj$/, '').replace(/^sus$/, 'sus4');
-    const pc = pitch(root);
+    const pc = pitch(match[1]);
+    const root = notes[pc];
+    const bass = match[3] && notes[pitch(match[3])];
+    const suffix = (match[2] || '').replace('°', 'dim').replace('min', 'm').replace(/^maj$/, '').replace(/^sus$/, 'sus4');
     const diatonic = scale.chords.find(c => c.midi[0] === pc + 60 && c.suffix === suffix);
     if (diatonic && !bass) return diatonic;
     const midi = shapes[suffix].map(n => 60 + pc + n);
@@ -70,9 +65,7 @@ const Music = (() => {
     const symbol = root + suffix + (bass ? '/' + bass : '');
     if (!bass && suffix === '') {
       // Keep the shape and spelling when Practice reads the cue back by name.
-      const letter = letters.indexOf(root[0]);
-      const tones = midi.map((note, i) => spell((letter + 2 * i) % 7, note));
-      return { symbol, name: root + ' major', tones, midi, suffix };
+      return { symbol, name: root + ' major', tones: midi.map(noteName), midi, suffix };
     }
     if (symbol === dominant(scale).symbol) return dominant(scale);
     return { symbol, midi };
@@ -120,13 +113,19 @@ const Music = (() => {
 
   const numberToken = /^(?:[1-7]|3M)$/;
 
+  // Preserve the suffix while typing, so e.g. "sus" can still become "sus2".
+  function sharpNames(raw) {
+    if (!/[#♭♯]|[a-gA-G]b/.test(raw)) return raw;
+    return raw.replace(chordPattern, (_, root, suffix = '', bass) =>
+      notes[pitch(root)] + suffix + (bass ? '/' + notes[pitch(bass)] : ''));
+  }
+
   function notation(value, scale, numbers, start = 0, end = start, typing = false) {
     return mapTokens(value, start, end, (raw, left, right) => {
       // A typed A may still become Am or A7. Wait for a separator or blur.
       if (numbers && typing && start > left && start <= right) return;
-      if (!numbers && !numberToken.test(raw)) return;
-      const chord = parseChord(raw, scale);
-      return numbers ? numberFor(chord, scale) : chord.symbol;
+      if (!numbers) return numberToken.test(raw) ? parseChord(raw, scale).symbol : sharpNames(raw);
+      return numberFor(parseChord(raw, scale), scale) || sharpNames(raw);
     });
   }
 
@@ -134,17 +133,10 @@ const Music = (() => {
   // their quality and move by the interval between the two home notes.
   function transpose(value, source, destination, start = 0, end = start) {
     const changeMode = source.mode !== destination.mode;
-    if (!changeMode && source.key === destination.key) return { text: value, start, end };
+    if (!changeMode && source.key === destination.key) return mapTokens(value, start, end, sharpNames);
     const steps = destination.key - source.key;
-    const letterSteps = letters.indexOf(destination.name[0]) - letters.indexOf(source.name[0]);
     function moveNote(note) {
-      const pc = (pitch(note) + steps + 12) % 12;
-      const inKey = destination.chords.find(c => c.midi[0] === pc + 60);
-      if (inKey) return inKey.tones[0];
-      const letter = (letters.indexOf(note[0]) + letterSteps + 7) % 7;
-      const name = spell(letter, pc);
-      // The editor accepts single accidentals only.
-      return name.length > 2 ? roots.major[pc] : name;
+      return noteName(pitch(note) + steps);
     }
     return mapTokens(value, start, end, raw => {
       if (numberToken.test(raw)) return;
@@ -161,7 +153,7 @@ const Music = (() => {
           return mapped + '/' + (index < 0 ? moveNote(bass) : destination.chords[index].tones[0]);
         }
       }
-      return chord.symbol.replace(/[A-G][♭♯]?/g, moveNote);
+      return chord.symbol.replace(/[A-G]♯?/g, moveNote);
     });
   }
 

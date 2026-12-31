@@ -219,6 +219,24 @@ const cards = Array.from({ length: 7 }, (_, i) => {
 });
 
 const shapeDialog = byId('shape-dialog');
+const diagram = byId('diagram');
+const placement = byId('finger-placement');
+const placementHint = placement.textContent;
+
+function selectDot(event) {
+  const dot = event.target.closest('.fret-dot');
+  if (!dot) return;
+  if (event.type === 'keydown') {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+  }
+  diagram.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+  dot.setAttribute('aria-pressed', 'true');
+  placement.textContent = dot.getAttribute('aria-label');
+}
+diagram.addEventListener('click', selectDot);
+diagram.addEventListener('keydown', selectDot);
+
 function showChord(chord, degree = chord.degree) {
   Player.stop();
   displayed = chord;
@@ -226,7 +244,8 @@ function showChord(chord, degree = chord.degree) {
   const shape = Guitar.shape(displayed);
   byId('chord-name').textContent = displayed.name;
   byId('shape-position').textContent = 'Chord ' + degree + ' in ' + current.name + '  ·  ' + displayed.tones.join(' · ');
-  byId('diagram').replaceChildren(Guitar.diagram(displayed, true));
+  diagram.replaceChildren(Guitar.diagram(displayed, true));
+  placement.textContent = placementHint;
   byId('fingering').textContent = [...shape.frets].join('  ');
   byId('barre').hidden = shape.barre == null;
   if (shape.barre != null) {

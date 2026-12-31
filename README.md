@@ -7,7 +7,7 @@ Open `index.html` in a modern browser. Keep `assets`, `css` and `js` beside the 
 1. Select Major or Minor, then slide the row of keys. The seven chords and four worship cues follow the key under the glass as you move. Release to keep that key or press Escape to cancel. Tap a key to jump to it, or use the arrows to move one step at a time. The row wraps between B and C.
 2. In C major, **Open worship** starts with 4 - 3 - 2 - 5 (F - Em - Dm - G). Choose a different pattern in its dropdown. Tap a chord in the family or the cue, or press 1-7, to see its guitar fingering. Use **Play chord** to hear the shape. Choose ▶ on a cue to hear the whole row, or **+** to add it to Practice.
 3. Open **Practice** to write or paste an arrangement. Enter chord names or numbers separated by spaces, bar lines or newlines. Tap a chord in the bottom bar to insert it at the cursor or replace the selected text. Choose **Use example** in an empty draft to try the editor.
-4. Choose **Try in minor**. The default keeps the same home note. For example, C G Am F becomes Cm Gm A♭ Fm. Play either version and check it against the melody. Select a converted chord to change it, then choose **Editor** to return to the song.
+4. Choose **Try in minor**. The default keeps the same home note. For example, C G Am F becomes Cm Gm G♯ Fm. Play either version and check it against the melody. Select a converted chord to change it, then choose **Editor** to return to the song.
 5. **Reset** clears Practice and restores C major, the default cues and playback settings. **Clear** inside Practice removes the shared song after confirmation.
 
 ## Writing in Practice
@@ -57,12 +57,15 @@ C G | Am F
 
 Use standard tuning, E A D G B E from left to right. The diagram for C major reads x 3 2 0 1 0. Skip the lowest string, fret the next two at 3 and 2, leave G open, fret B at 1 and leave high E open. On the enlarged diagram the numbered dots tell you which finger to use. A line across the strings indicates a barre.
 
+Tap a numbered dot in the enlarged diagram to see the finger, fret and string. You can also use Tab to focus a dot and press Enter or Space. Strings run from the 6th (low E) on the left to the 1st (high E) on the right. The fret number counts from the nut even when the diagram starts higher up the neck.
+
 Tap **Guitar shapes** or slide its switch to show or hide all seven diagrams. Compact screens start with names and numbers so the worship cues are immediately visible.
 
 ## Musical conventions
 
 - The home chord is always 1. Minor means natural minor. The separate dominant seventh example demonstrates a common variation.
-- The converter maps the seven basic triads by degree. Use # or ♯ for sharp and b or ♭ for flat. Recognized chords outside that family, including D7 or G/B in C major, need a decision before playback. Unrecognized symbols must be corrected. Beat length applies to the whole draft.
+- All keys, chords and guitar diagrams use sharp names. Practice accepts both sharp and flat input, including slash chords. For example, typing `Bb/D` gives `A♯/D`.
+- The converter maps the seven basic triads by degree. Recognized chords outside that family, including D7 or G/B in C major, need a decision before playback. Unrecognized symbols must be corrected. Beat length applies to the whole draft.
 - The song stays in memory only while this page is open. Close and reopen Practice to resume it. Reset or refresh starts fresh. Copy your chords before leaving if you want to keep them.
 
 ## Development

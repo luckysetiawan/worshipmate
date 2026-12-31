@@ -2,6 +2,19 @@
 // frets, fretting fingers and (for movable shapes) the first string of a barre.
 const Guitar = (() => {
   const tuning = [40, 45, 50, 55, 59, 64];
+  const strings = ['low E', 'A', 'D', 'G', 'B', 'high E'];
+  const fingerNames = ['', 'Index', 'Middle', 'Ring', 'Pinky'];
+
+  function ordinal(n) {
+    return n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+  }
+
+  function placement(finger, fret, column) {
+    // The low E is on the left, but guitarists count from the high E.
+    return fingerNames[finger] + ' finger on the ' + ordinal(fret) + ' fret on the ' +
+      ordinal(6 - column) + ' string (' + strings[column] + ').';
+  }
+
   const shapes = {
     '': [
       ['x32010','x32010'], ['x46664','x12341',1], ['xx0232','xx0132'],
@@ -40,17 +53,18 @@ const Guitar = (() => {
     svg.setAttribute('viewBox', detailed ? '-30 -27 154 140' : '-19 -23 138 116');
     svg.setAttribute('class', 'fretboard');
     if (detailed) {
-      svg.setAttribute('role', 'img');
+      svg.setAttribute('role', 'group');
       svg.setAttribute('aria-label', chord.symbol + ' frets, low E to high E: ' +
         [...frets].map(f => f === 'x' ? 'mute' : f === '0' ? 'open' : f).join(', ') +
         '. Fingers: ' + [...fingers].join(', '));
     } else svg.setAttribute('aria-hidden', 'true');
 
-    function add(tag, values, text) {
+    function add(tag, values, text, parent = svg) {
       const element = document.createElementNS(ns, tag);
       for (const [key, value] of Object.entries(values)) element.setAttribute(key, value);
       if (text) element.textContent = text;
-      svg.append(element);
+      parent.append(element);
+      return element;
     }
     function line(x, y, endX, endY, width, color = 'currentColor') {
       add('line', {x1:x, y1:y, x2:endX, y2:endY, 'stroke-width':width, stroke:color});
@@ -67,9 +81,19 @@ const Guitar = (() => {
         line(x+4,-17,x-4,-9,2.2);
       } else if (fret === 0) {
         add('circle', {cx:x, cy:-13, r:4.4, stroke:'currentColor', 'stroke-width':2, fill:'none'});
+      } else if (detailed) {
+        const dot = add('g', {
+          class: 'fret-dot', transform: 'translate(' + x + ' ' + y(fret) + ')',
+          role: 'button', tabindex: 0, 'aria-pressed': 'false',
+          'aria-label': placement(fingers[i], fret, i)
+        });
+        // Enlarge the tap area without overlapping dots on adjacent strings.
+        const adjacent = positions[i - 1] === fret || positions[i + 1] === fret;
+        add('ellipse', {rx: adjacent ? 10 : 13.5, ry: 13.5, fill: 'transparent'}, null, dot);
+        add('circle', {r: 8.2, fill: 'var(--accent)'}, null, dot);
+        add('text', {y: 3.7, class: 'finger'}, fingers[i], dot);
       } else {
-        add('circle', {cx:x, cy:y(fret), r:detailed ? 8.2 : 7.4, fill:'var(--accent)'});
-        if (detailed) add('text', {x, y:y(fret)+3.7, class:'finger'}, fingers[i]);
+        add('circle', {cx:x, cy:y(fret), r:7.4, fill:'var(--accent)'});
       }
       if (detailed) add('text', {x, y:101, class:'string'}, 'EADGBe'[i]);
     });
