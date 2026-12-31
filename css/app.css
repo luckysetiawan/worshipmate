@@ -156,16 +156,20 @@ button, label { -webkit-tap-highlight-color: transparent; }
   position: absolute; top: 50%; right: 9px; translate: 0 -50%; width: 16px; height: 16px;
   stroke-width: 2; pointer-events: none;
 }
-.cue-chords { display: flex; align-items: center; gap: clamp(2px, 1.8cqw - 10px, 16px); }
+/* Reserve all four positions so longer chord names never shift a column. */
+.cue-chords {
+  --separator-width: clamp(7px, 3cqw, 14px);
+  display: grid; align-items: center; max-width: clamp(300px, 32cqw, 380px);
+  grid-template-columns: repeat(3, minmax(0, 1fr) var(--separator-width)) minmax(0, 1fr);
+}
 .cue-chord, .cue-chord strong {
   font-size: clamp(1.25rem, 2.2cqw, 1.6rem); color: var(--accent); font-weight: 550;
   letter-spacing: -.025em; line-height: 1.2;
 }
-button.cue-chord { min-width: 44px; flex: none; }
 .cue-chord.sounding strong, strong.cue-chord.sounding {
   box-shadow: 0 0 0 4px var(--selected); background: var(--selected); border-radius: 4px;
 }
-.cue-separator { color: var(--muted); font-size: 1.08rem; }
+.cue-separator { text-align: center; color: var(--muted); font-size: 1.08rem; }
 .cue-actions { display: flex; color: var(--muted); gap: clamp(4px, .9cqw, 14px); }
 .cue-actions button { width: 44px; border-radius: 50%; }
 .cue-play { position: relative; color: var(--accent); isolation: isolate; }
@@ -236,10 +240,9 @@ button.cue-chord { min-width: 44px; flex: none; }
   .number { width: 22px; height: 22px; font-size: .8rem; }
   .cue h3 { font-size: .95rem; gap: 8px; }
   .cue-head span { font-size: .875rem; }
-  .cue-head, .cue { grid-template-columns: 27% 18% minmax(0, 1fr) auto; }
-  .cue-chords { gap: 2px; }
+  .cue-head, .cue { grid-template-columns: 25% 110px minmax(0, 1fr) auto; }
   .cue-actions { gap: 0; }
-  .cue-chord, .cue-chord strong { font-size: 1.1rem; }
+  .cue-chord, .cue-chord strong { font-size: min(2.75cqw, 1.1rem); }
   .cue-play::before { inset: 6px; }
 }
 @media (max-width: 739px) {
@@ -259,62 +262,46 @@ button.cue-chord { min-width: 44px; flex: none; }
   .switch { width: 40px; height: 24px; }
   .cue-head { display: flex; min-height: 30px; margin-bottom: 6px; }
   .cue-head span { display: none; }
-  .cue { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 14px; min-height: 53px; }
-  .cue h3 { font-size: .9375rem; }
-  .cue h3 .icon { width: 17px; }
-  .cue-chords { justify-content: center; }
-  .cue-chord, .cue-chord strong { font-size: 1.15rem; }
   #variation { justify-content: flex-start; padding-top: 12px; }
   #variation p { font-size: .85rem; }
 }
-/* On small screens, put longer progressions below the title and picker. */
-@media (max-width: 739px), (max-height: 540px) {
-  .cue[data-size="2"] .cue-picker { width: 5.625rem; }
-  #cue-infinity .cue-picker { width: 8.25rem; }
-  #cue-infinity .cue-numbers { padding-inline: 12px 28px; }
-  #cue-infinity .cue-picker .icon { right: 9px; }
-  #cue-infinity { grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 3px; }
-  #cue-infinity .cue-chords { grid-row: 2; grid-column: 1 / 3; justify-content: space-between; max-width: 300px; }
-  #cue-infinity .cue-actions { grid-row: 1 / 3; grid-column: 3; align-self: end; }
-}
-@media (max-width: 579px), (min-width: 640px) and (max-height: 540px) {
-  .cue[data-size="2"] { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; padding-top: 5px; }
-  .cue[data-size="2"] h3 { grid-column: 1 / 3; }
-  .cue[data-size="2"] .cue-chords { justify-content: flex-start; }
-  .cue[data-size="2"] .cue-actions { grid-row: 1 / 3; grid-column: 3; align-self: end; }
-}
-@container (max-width: 26rem) {
-  .cue { column-gap: 8px; }
-  .cue h3 { gap: 6px; }
-  #cue-infinity .cue-chord strong { font-size: clamp(.95rem, 5.35cqw, 1.12rem); }
-  .cue-separator { font-size: .9rem; }
-}
-/* Let narrow progressions share the whitespace around each separator. */
-@container (max-width: 40rem) {
-  #cue-infinity .cue-chords { gap: 0; }
-  #cue-infinity .cue-separator { font-size: .875rem; }
-}
-@container (max-width: 21.5rem) {
-  .cue { column-gap: 4px; }
-  .cue h3 { font-size: .875rem; gap: 4px; }
+@media (580px <= width < 740px) and (height > 540px) {
+  .cue { grid-template-columns: 22% 106px minmax(0, 1fr) auto; }
+  .cue h3 { font-size: .875rem; }
   .cue h3 .icon { display: none; }
-  #cue-infinity .cue-separator { display: flex; justify-content: center; width: 0; font-size: .75rem; }
+  .cue-chords { --separator-width: 7px; }
+  .cue-actions button { width: clamp(36px, 8cqw, 44px); }
+  .cue-numbers { padding-inline: 8px 20px; }
+}
+/* All narrow cues share a title and picker line above the chords and actions. */
+@media (width < 580px), (max-height: 540px) {
+  .cue {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: repeat(2, minmax(var(--cue-line, 36px), 1fr));
+  }
+  .cue h3 { grid-area: 1 / 1; gap: 6px; font-size: .9375rem; line-height: 1.15; }
+  .cue h3 .icon { width: 17px; height: 17px; }
+  .cue-picker { grid-area: 1 / 2 / 2 / 4; justify-self: end; width: 7.5rem; height: 100%; }
+  .cue-picker::before { inset-block: max(2px, 50% - 17px); }
+  .cue-numbers { height: 100%; padding-inline: 10px 24px; text-align: center; text-align-last: center; }
+  .cue-picker .icon { right: 8px; }
+  .cue-chords { grid-area: 2 / 1 / 3 / 3; height: 100%; max-width: 320px; }
+  .cue-chord { min-height: 0; height: 100%; }
+  .cue-chord, .cue-chord strong { font-size: clamp(.86rem, 4.9cqw, 1.125rem); }
+  .cue-separator { font-size: .9rem; }
+  .cue-actions { grid-area: 2 / 3; height: 100%; gap: 0; }
+  .cue-actions button { min-height: 0; }
+  .cue-play::before {
+    inset: 50% auto auto 50%; translate: -50% -50%;
+    height: min(32px, 100% - 3px); aspect-ratio: 1;
+  }
 }
 @container (max-width: 19rem) {
-  .cue h3 { font-size: .86rem; }
-  .cue[data-size="2"] .cue-picker { width: 4.875rem; }
-  .cue-chords { gap: 0; }
-  .cue-chord strong { font-size: 1rem; }
-  #cue-infinity .cue-chord strong { font-size: .87rem; }
   #family-title { font-size: 1.05rem; }
-}
-@container (width < 17rem) {
-  .cue-actions { flex-direction: column; }
 }
 @media (max-width: 959px) and (max-height: 835px) {
   .workspace:has(> .comparison) { gap: 9px; }
   .cue { min-height: 46px; }
-  #cue-infinity { padding-block: 6px; }
 }
 @media (max-width: 959px) {
   .workspace:has(> .comparison) { padding-bottom: 6px; }
@@ -326,11 +313,6 @@ button.cue-chord { min-width: 44px; flex: none; }
   }
   .chord-card { padding-block: 5px; }
   .chord-card strong { min-height: min(8cqw, 30px); font-size: min(8cqw, 1.85rem); }
-  .cue[data-size="2"] { padding-top: 3px; }
-  .cue h3 { line-height: 1.15; }
-  #cue-infinity { padding-block: 0; }
-  #cue-infinity .cue-picker { grid-column: 2 / 4; grid-row: 1; justify-self: end; }
-  #cue-infinity .cue-actions { grid-row: 2; }
 }
 @media (max-width: 479px) and (max-height: 739px) {
   #keys { height: 44px; }
@@ -352,8 +334,6 @@ button.cue-chord { min-width: 44px; flex: none; }
   .chord-card[data-size="4"] strong { font-size: min(6.65cqw, 1.5rem); }
   .chord-card[data-size="5"] strong { font-size: min(5.75cqw, 1.4rem); }
   .number { width: 18px; height: 18px; font-size: .7rem; }
-  .cue, #cue-infinity { min-height: 44px; }
-  #cue-infinity { padding-block: 3px; }
   .cue-head { min-height: 25px; margin-bottom: 2px; }
 }
 @media (max-width: 639px) and (max-height: 600px) {
@@ -392,20 +372,12 @@ button.cue-chord { min-width: 44px; flex: none; }
   .cue-head h2 { font-size: 1rem; }
   .cue-head span { display: none; }
   #cues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
-  .cue { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px; min-height: 45px; }
-  .cue h3 { font-size: .875rem; }
-  .cue h3 .icon { display: none; }
-  .cue-play::before { inset: 7px; }
-  #cue-infinity { row-gap: 0; padding: 0; }
-  #cue-infinity .cue-chords { gap: 0; }
-  .cue .cue-chord strong, .cue-separator { font-size: 1rem; }
 }
-@media (min-width: 640px) and (max-width: 829px) and (max-height: 540px) {
-  .cue-actions { flex-direction: column; }
-  .cue[data-size="2"] .cue-chords { gap: 0; }
-  .cue[data-size="2"] .cue-separator { font-size: .875rem; }
-  #cue-infinity .cue-separator { display: flex; justify-content: center; width: 0; font-size: .75rem; }
-  #cue-infinity .cue-chord strong { font-size: .875rem; }
+@media (640px <= width < 880px) and (480px < height <= 540px) {
+  .cue h3 { font-size: .875rem; }
+  .cue-chord strong { font-size: clamp(.8rem, 1.95vw, 1rem); }
+  .cue-actions button { width: 36px; }
+  .cue-chords { --separator-width: 7px; }
 }
 @media (max-width: 479px) and (max-height: 680px) {
   .workspace:has(> .comparison) { padding-top: 12px; gap: 4px; }
@@ -456,18 +428,13 @@ button.cue-chord { min-width: 44px; flex: none; }
   #family.with-shapes .chord-card strong { justify-self: start; }
   #family.with-shapes .fretboard { width: 100%; height: 100%; min-width: 0; min-height: 0; }
   #tool .comparison { flex: 1 0 auto; display: flex; flex-direction: column; }
-  #cues { display: grid; flex: 1 0 auto; }
-  #cue-infinity { padding-block: 0; grid-template-rows: 44px auto; }
-  #cue-infinity .cue-picker { grid-column: 2 / 4; grid-row: 1; justify-self: end; }
-  #cue-infinity .cue-actions { grid-row: 2; align-self: center; }
+  #cues {
+    --cue-line: clamp(28px, 4.5cqh, 40px);
+    display: grid; flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr;
+  }
   #variation { flex-wrap: nowrap; gap: 8px; padding-top: 2px; }
   #variation p { flex: 1; font-size: .8125rem; line-height: 1.3; }
   #variation button { font-size: .875rem; }
-}
-@container phone (height >= 810px) {
-  .cue[data-size="2"] { align-content: center; }
-  .cue[data-size="2"] h3 { grid-column: 1 / -1; }
-  .cue[data-size="2"] .cue-actions { grid-row: 2; }
 }
 @container phone (height < 880px) {
   .app-header {
@@ -479,30 +446,7 @@ button.cue-chord { min-width: 44px; flex: none; }
   .app-header .header-actions { grid-column: 2; grid-row: 1 / 3; }
 }
 @container phone (height < 810px) {
-  /* A short transition fits beside its label. Keep the full second row
-     available for the four Open worship chords. */
-  .cue[data-size="2"] {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    gap: 2px; padding: 0; min-height: 45px;
-  }
-  .cue[data-size="2"] h3 { grid-column: auto; font-size: .875rem; }
-  .cue[data-size="2"] .cue-picker { width: 4.875rem; }
-  .cue[data-size="2"] .cue-chords { gap: 2px; }
-  .cue[data-size="2"] .cue-actions { grid-area: auto; align-self: center; }
-  .cue[data-size="2"] .cue-chord strong { font-size: 1rem; }
   .cue-head { min-height: 26px; margin-bottom: 2px; }
-}
-@container phone (height < 810px) and (width < 415px) {
-  .cue h3 .icon { display: none; }
-  .cue[data-size="2"] .cue-chord { min-width: 39px; }
-  .cue .cue-actions button { width: 40px; }
-  .cue-play::before { inset: 50% auto auto 50%; width: 30px; height: 30px; translate: -50% -50%; }
-}
-@container phone ((height < 810px) and (width < 370px)) or ((orientation: landscape) and (width < 716px)) {
-  .cue .cue-actions button { width: 36px; }
-  .cue[data-size="2"] .cue-chord { min-width: 36px; }
-  .cue[data-size="2"] .cue-chord strong { font-size: .875rem; }
-  .cue[data-size="2"] h3 { font-size: .8125rem; }
 }
 @container phone (height < 735px) {
   .controls { grid-template-columns: minmax(0, 1fr) min(46%, 168px); gap: 6px; }
@@ -527,14 +471,8 @@ button.cue-chord { min-width: 44px; flex: none; }
   #family.with-shapes .chord-card strong { font-size: min(5.5cqw, 1.125rem); }
   #tool { padding-block: 4px 6px; gap: 4px; }
 }
-/* On short phones, give diagrams room when the extra minor cue is visible. */
 @container phone (530px <= height < 625px) and (orientation: portrait) {
-  #tool:has(.with-shapes):has(#variation:not([hidden])) {
-    --cue-height: clamp(36px, 8cqh - 6px, 44px);
-    & .cue, & .comparison button { min-height: var(--cue-height); }
-    & .cue-numbers { height: var(--cue-height); }
-    & #cue-infinity { grid-template-rows: var(--cue-height) auto; }
-  }
+  #tool:has(.with-shapes) #variation button { min-height: clamp(36px, 8cqh - 6px, 44px); }
 }
 @container phone (height < 600px) and (orientation: portrait) {
   #family { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -549,10 +487,8 @@ button.cue-chord { min-width: 44px; flex: none; }
 }
 @container phone ((height < 530px) and (orientation: portrait)) or (height < 308px) {
   #tool { gap: 2px; padding-block: 3px; }
-  #tool .cue, #tool button, #tool .choices label span { min-height: 36px; }
-  #keys, #tool .cue-numbers { height: 36px; }
-  #cue-infinity { grid-template-rows: 36px auto; }
-  .cue-picker::before { inset-block: 2px; }
+  #tool button:not(.cue-chord, .cue-play, .cue-add), #tool .choices label span { min-height: 36px; }
+  #keys { height: 36px; }
   .cue-head { min-height: 22px; margin-bottom: 0; }
   .overview h2, .cue-head h2 { font-size: 1rem; }
   #variation p { font-size: .75rem; }
@@ -582,9 +518,7 @@ button.cue-chord { min-width: 44px; flex: none; }
   #family .chord-card:nth-child(5) { grid-column: 2 / span 2; }
   #family.with-shapes .chord-card:is([data-size="4"], [data-size="5"]) strong { font-size: min(4.5cqw, 1rem); }
   #tool .comparison { grid-area: comparison; }
-  #cues { grid-template-columns: minmax(0, 1fr); }
-  .cue-actions { flex-direction: row; }
-  #cue-infinity .cue-chords { max-width: none; }
+  #cues { --cue-line: 24px; }
 }
 @media (hover: hover) {
   .key-step:hover { background: #ffffff85; }
